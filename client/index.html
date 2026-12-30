@@ -172,6 +172,11 @@
     }
     .ghost-btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
     .ghost-btn.available { background: #24795a; border-color: rgba(140,233,154,.55); color: #fff; box-shadow: 0 0 0 2px rgba(140,233,154,.16); }
+    .ghost-btn.danger-btn { background: rgba(217, 77, 77, 0.22); border-color: rgba(255, 118, 118, 0.45); color: #ffd4d4; }
+    .admin-modal-input { width: 100%; margin: 12px 0 8px; padding: 12px 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; background: rgba(0,0,0,.35); color: var(--white); font-size: 1rem; outline: none; }
+    .admin-modal-input:focus { border-color: var(--gold); }
+    .admin-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+    .admin-modal-error { min-height: 20px; color: #ffb2a9; font-size: .86rem; }
 
     .error-text {
       min-height: 20px;
@@ -646,6 +651,7 @@
             <div class="hand-actions">
               <button id="passButton" class="ghost-btn" type="button">Pasar turno</button>
               <button id="exitButton" class="ghost-btn exit-btn" type="button">Salir</button>
+              <button id="adminResetButton" class="ghost-btn danger-btn" type="button">Finalizar sala</button>
             </div>
           </div>
           <div id="myHand" class="hand-row"></div>
@@ -689,6 +695,19 @@
         </section>
         <button id="continueButton" class="primary-btn" type="button">Continuar</button>
         <div id="continueStatus" class="continue-status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div id="adminResetModal" class="modal-overlay" aria-hidden="true">
+      <div class="modal-panel">
+        <h2>🔒 Finalizar partida y reiniciar sala</h2>
+        <p style="margin:6px 0 0;color:var(--muted);font-size:.92rem;">Esto finalizará la partida actual, expulsará a todos los jugadores y los enviará nuevamente a la sala de entrada.</p>
+        <input id="adminPasswordInput" class="admin-modal-input" type="password" inputmode="numeric" autocomplete="off" placeholder="Ingresa la contraseña" />
+        <div id="adminResetError" class="admin-modal-error" role="status" aria-live="polite"></div>
+        <div class="admin-modal-actions">
+          <button id="adminResetCancel" class="ghost-btn" type="button">Cancelar</button>
+          <button id="adminResetConfirm" class="primary-btn" type="button">Finalizar y expulsar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -784,9 +803,28 @@
             playSoftSound('chat');
             break;
 
-          case 'ERROR':
+          case 'SYSTEM_NOTICE':
+            addChatMessage('Aviso', message.text || '');
+            showToast(message.text || '', message.level === 'warning' ? 'warning' : message.level === 'bot' ? 'bot' : 'info');
+            playSoftSound('chat');
+            break;
+
+          case 'ROOM_RESET':
+            try {
+              sessionStorage.setItem('domino-reset-notice', message.message || 'La partida fue finalizada. Vuelve a entrar a la sala.');
+            } catch (error) {}
+            window.location.assign('/');
+            break;
+
+          case 'ERROR': {
             if (state.phase === 'ended') {
               document.getElementById('continueButton').disabled = false;
+            }
+            const adminModal = document.getElementById('adminResetModal');
+            if (adminModal && adminModal.classList.contains('show')) {
+              document.getElementById('adminResetError').textContent = message.message || 'Contraseña incorrecta.';
+              document.getElementById('adminResetConfirm').disabled = false;
+              break;
             }
             lastMoveError = message.message || 'Error';
             showToast(lastMoveError, true);
@@ -795,6 +833,7 @@
               setLiveHistoryOpen(true);
             }
             break;
+          }
 
           case 'GAME_END':
             showGameResult(message);
@@ -885,7 +924,7 @@
               <div class="avatar">${player.team === 'rojo' ? 'R' : 'A'}</div>
               <div class="name-wrap">
                 <div class="player-name-line"><strong>${escapeHTML(player.name || 'Jugador')}</strong><span class="hand-count">${handLabel}</span></div>
-                <span class="team-tag">${player.isBot ? 'Bot' : player.autoPlay ? 'Bot temporal' : player.connected === false ? 'Volviendo' : player.team === 'rojo' ? 'Rojo' : 'Azul'}</span>
+                <span class="team-tag">${player.replacedByBot ? 'Bot (desconectado)' : player.isBot ? 'Bot' : player.autoPlay ? 'Bot temporal' : player.connected === false ? 'Reconectando...' : player.team === 'rojo' ? 'Rojo' : 'Azul'}</span>
               </div>
             </div>
             <div class="score-value">${player.score || 0}</div>
@@ -1828,27 +1867,39 @@
       modal.classList.add('show');
     }
 
-    function showToast(message, isError = false) {
+    let toastTimer = null;
+    function showToast(message, tone = false) {
       const existing = document.getElementById('toast');
       if (existing) existing.remove();
+      clearTimeout(toastTimer);
 
+      const mode = tone === true ? 'error' : tone === false ? 'info' : tone;
+      const bgMap = {
+        error: '#d94d4d',
+        warning: '#d97706',
+        bot: '#1e6b99',
+        info: '#2e8b57'
+      };
       const toast = document.createElement('div');
       toast.id = 'toast';
       toast.style.position = 'fixed';
-      toast.style.top = '110px';
+      toast.style.top = '88px';
       toast.style.left = '50%';
       toast.style.transform = 'translateX(-50%)';
-      toast.style.background = isError ? '#d94d4d' : '#3ba66d';
+      toast.style.maxWidth = 'min(92vw, 560px)';
+      toast.style.textAlign = 'center';
+      toast.style.background = bgMap[mode] || bgMap.info;
       toast.style.color = '#fff';
-      toast.style.padding = '10px 16px';
+      toast.style.padding = '11px 18px';
       toast.style.borderRadius = '999px';
       toast.style.fontWeight = '700';
-      toast.style.zIndex = '200';
-      toast.style.boxShadow = '0 12px 28px rgba(0,0,0,0.2)';
+      toast.style.fontSize = '0.92rem';
+      toast.style.zIndex = '220';
+      toast.style.boxShadow = '0 12px 28px rgba(0,0,0,0.34)';
       toast.textContent = message;
       document.body.appendChild(toast);
 
-      setTimeout(() => toast.remove(), 2000);
+      toastTimer = setTimeout(() => toast.remove(), mode === 'bot' || mode === 'warning' ? 4500 : 2600);
     }
 
     document.addEventListener('pointermove', (event) => {
@@ -1931,6 +1982,44 @@
       if (!window.confirm('¿Salir de la partida? Un bot jugará desde tu puesto.')) return;
       document.getElementById('exitButton').disabled = true;
       socket.send(JSON.stringify({ type: 'LEAVE_GAME' }));
+    });
+    const adminResetModal = document.getElementById('adminResetModal');
+    const adminPasswordInput = document.getElementById('adminPasswordInput');
+    const adminResetError = document.getElementById('adminResetError');
+    const adminResetConfirm = document.getElementById('adminResetConfirm');
+    function openAdminResetModal() {
+      adminPasswordInput.value = '';
+      adminResetError.textContent = '';
+      adminResetConfirm.disabled = false;
+      adminResetModal.classList.add('show');
+      adminResetModal.setAttribute('aria-hidden', 'false');
+      adminPasswordInput.focus();
+    }
+    function closeAdminResetModal() {
+      adminResetModal.classList.remove('show');
+      adminResetModal.setAttribute('aria-hidden', 'true');
+      adminResetError.textContent = '';
+    }
+    function submitAdminReset() {
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        adminResetError.textContent = 'Sin conexión con el servidor.';
+        return;
+      }
+      const password = adminPasswordInput.value.trim();
+      if (!password) {
+        adminResetError.textContent = 'Escribe la contraseña.';
+        return;
+      }
+      adminResetError.textContent = '';
+      adminResetConfirm.disabled = true;
+      socket.send(JSON.stringify({ type: 'FORCE_RESET_ROOM', password }));
+    }
+    document.getElementById('adminResetButton').addEventListener('click', openAdminResetModal);
+    document.getElementById('adminResetCancel').addEventListener('click', closeAdminResetModal);
+    adminResetConfirm.addEventListener('click', submitAdminReset);
+    adminPasswordInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') submitAdminReset();
+      if (event.key === 'Escape') closeAdminResetModal();
     });
     document.getElementById('orientationButton').addEventListener('click', requestLandscape);
     document.addEventListener('pointerdown', sendPlayerActivity, { passive: true });

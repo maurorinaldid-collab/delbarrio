@@ -9,6 +9,7 @@ const MAX_TEAM_PLAYERS = 2;
 const RECONNECT_GRACE_MS = Number(process.env.DOMINO_RECONNECT_GRACE_MS || 60 * 1000);
 const BOT_NAMES = ['Alfred', 'Rupert', 'Geoffrey', 'Largo'];
 const TURN_IDLE_MS = Number(process.env.DOMINO_TURN_IDLE_MS || 60 * 1000);
+const ADMIN_RESET_PASSWORD = String(process.env.DOMINO_ADMIN_PASSWORD || '22468');
 
 let players = [];
 let phase = 'waiting';
@@ -232,6 +233,7 @@ function broadcastState() {
         canPlay: canPlayerPlay(p),
         connected: p.connected,
         isBot: p.isBot,
+        replacedByBot: Boolean(p.replacedByBot),
         autoPlay: Boolean(p.autoPlay)
       })),
       myPlayerId: client.playerId,
@@ -250,6 +252,47 @@ function sendError(ws, message) {
   ws.send(JSON.stringify({ type: 'ERROR', message }));
 }
 
+function broadcastSystemNotice(text, level = 'info') {
+  if (!text) return;
+  const payload = JSON.stringify({ type: 'SYSTEM_NOTICE', level, text });
+  wss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(payload);
+    }
+  });
+}
+
+function forceResetRoom(ws, password) {
+  if (String(password || '').trim() !== ADMIN_RESET_PASSWORD) {
+    sendError(ws, 'Contraseña incorrecta.');
+    return;
+  }
+
+  players.forEach((player) => {
+    if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
+    player.disconnectTimer = null;
+  });
+
+  resetGame();
+  players = [];
+  gameMode = 'regular';
+  botHostId = null;
+
+  const resetPayload = JSON.stringify({
+    type: 'ROOM_RESET',
+    message: 'La partida fue finalizada por el administrador. Vuelve a entrar a la sala.'
+  });
+  wss.clients.forEach((client) => {
+    client.playerId = null;
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(resetPayload);
+    }
+  });
+
+  console.log('[Server] Sala finalizada y reiniciada por administrador');
+  broadcastState();
+}
+
 function resetGame() {
   if (botTurnTimer) clearTimeout(botTurnTimer);
   if (turnIdleTimer) clearTimeout(turnIdleTimer);
@@ -262,6 +305,7 @@ function resetGame() {
     player.hand = [];
     player.score = 0;
     player.autoPlay = false;
+    player.replacedByBot = false;
   });
   phase = 'waiting';
   currentTurn = null;
@@ -455,6 +499,10 @@ function placeDomino(playerId, dominoIndex, requestedSide = null, automated = fa
   player.hand.splice(dominoIndex, 1);
   consecutivePasses = 0;
   playHistory.push({ type: 'play', round: roundNumber, player: player.name, domino: `${domino.left}-${domino.right}`, side, matched: matchedValue, orientation });
+  if (automated && (player.replacedByBot || player.autoPlay)) {
+    const reasonTag = player.replacedByBot ? 'desconectado' : 'inactivo';
+    broadcastSystemNotice(`🤖 El bot jugó ${domino.left}-${domino.right} por ${player.name || 'Jugador'} (${reasonTag}).`, 'bot');
+  }
 
   if (player.hand.length === 0) {
     finishRound(player.team, `${player.name || 'Un jugador'} ganó la ronda`, player.id);
@@ -489,6 +537,10 @@ function passTurn(playerId, automated = false) {
   if (!automated) player.autoPlay = false;
   consecutivePasses += 1;
   playHistory.push({ type: 'pass', round: roundNumber, player: player.name });
+  if (automated && (player.replacedByBot || player.autoPlay)) {
+    const reasonTag = player.replacedByBot ? 'desconectado' : 'inactivo';
+    broadcastSystemNotice(`🤖 El bot pasó el turno por ${player.name || 'Jugador'} (${reasonTag}).`, 'bot');
+  }
   if (consecutivePasses >= players.length) {
     const handTotals = players.reduce((totals, player) => {
       totals[player.team] += getHandPoints(player);
@@ -559,6 +611,7 @@ function scheduleTurnAutomation() {
     turnIdleTimer = null;
     if (phase !== 'playing' || currentTurn !== player.id || !player.connected) return;
     player.autoPlay = true;
+    broadcastSystemNotice(`🤖 ${player.name || 'Jugador'} tardó en jugar. Un bot temporal jugará su turno.`, 'bot');
     broadcastState();
   }, TURN_IDLE_MS);
   turnIdleTimer.unref?.();
@@ -748,15 +801,21 @@ wss.on('connection', (ws) => {
         }
 
         const player = getPlayer(finalId);
+        const wasDisconnectedOrBot = Boolean(existing && phase === 'playing' && (!existing.connected || existing.replacedByBot || existing.autoPlay));
         if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
         player.disconnectTimer = null;
         player.connected = true;
         player.isBot = false;
+        player.replacedByBot = false;
         player.autoPlay = false;
         if (player.socket && player.socket !== ws && player.socket.readyState === WebSocket.OPEN) {
           player.socket.close(4001, 'Reconexion de jugador');
         }
         player.socket = ws;
+
+        if (wasDisconnectedOrBot) {
+          broadcastSystemNotice(`✅ ${player.name || 'Jugador'} volvió a conectarse y retomó su puesto.`, 'info');
+        }
 
         if (players.length === MAX_PLAYERS && phase === 'waiting') {
           startGame();
@@ -892,6 +951,7 @@ wss.on('connection', (ws) => {
         player.disconnectTimer = null;
         player.connected = false;
         player.isBot = true;
+        player.replacedByBot = true;
         player.autoPlay = false;
         player.socket = null;
         if (player.id === currentTurn) {
@@ -903,7 +963,13 @@ wss.on('connection', (ws) => {
         }
         ws.send(JSON.stringify({ type: 'LEAVE_ACK' }));
         ws.playerId = null;
+        broadcastSystemNotice(`🤖 ${player.name || 'Jugador'} salió de la partida. Un bot jugará en su lugar.`, 'bot');
         broadcastState();
+        break;
+      }
+
+      case 'FORCE_RESET_ROOM': {
+        forceResetRoom(ws, message.password);
         break;
       }
 
@@ -954,11 +1020,20 @@ wss.on('connection', (ws) => {
 
     player.socket = null;
     player.connected = false;
+    if (phase === 'playing') {
+      const waitSeconds = Math.max(1, Math.round(RECONNECT_GRACE_MS / 1000));
+      broadcastSystemNotice(`⚠️ ${player.name || 'Jugador'} se desconectó. Si no vuelve en ${waitSeconds}s, jugará un bot en su lugar.`, 'warning');
+    }
     player.disconnectTimer = setTimeout(() => {
       player.disconnectTimer = null;
       if (player.connected) return;
-      if (phase === 'playing') player.isBot = true;
-      else players = players.filter((entry) => entry !== player);
+      if (phase === 'playing') {
+        player.isBot = true;
+        player.replacedByBot = true;
+        broadcastSystemNotice(`🤖 ${player.name || 'Jugador'} no volvió a conectarse. Un bot jugará en su lugar.`, 'bot');
+      } else {
+        players = players.filter((entry) => entry !== player);
+      }
       broadcastState();
     }, phase === 'waiting' ? 10 * 1000 : RECONNECT_GRACE_MS);
     player.disconnectTimer.unref?.();

@@ -51,6 +51,16 @@
     .leave-seat { width:100%; min-height:44px; margin-top:10px; border:1px solid rgba(237,119,113,.45); border-radius:10px; background:rgba(237,119,113,.1); color:#ffb2a9; font-weight:700; cursor:pointer; display:none; }
     .leave-seat.show { display:block; }
     .leave-seat:disabled { opacity:.42; cursor:not-allowed; }
+    .admin-reset { width:100%; min-height:42px; margin-top:10px; border:1px solid rgba(255,255,255,.16); border-radius:10px; background:rgba(255,255,255,.04); color:var(--muted); font-size:.88rem; font-weight:700; cursor:pointer; }
+    .admin-reset:hover { border-color:rgba(237,119,113,.55); color:#ffb2a9; }
+    .modal-overlay { position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; background:rgba(2,8,8,.74); padding:16px; }
+    .modal-overlay.show { display:flex; }
+    .modal-panel { width:min(420px,100%); padding:22px; border:1px solid var(--line); border-radius:18px; background:#0d251e; }
+    .modal-panel h3 { margin:0 0 8px; font-size:1.1rem; }
+    .modal-panel p { margin:0 0 12px; color:var(--muted); font-size:.88rem; }
+    .modal-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:12px; }
+    .modal-btn { min-height:42px; padding:8px 14px; border-radius:10px; border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--ink); font-weight:700; cursor:pointer; }
+    .modal-btn.danger { background:#d94d4d; border-color:#d94d4d; color:#fff; }
     .footnote { margin:11px 0 0; color:var(--muted); font-size:.78rem; text-align:center; }
     @media (max-width:520px) { .page{padding:17px 14px 28px}.intro{padding:28px 0 20px}.teams{gap:8px}.team-choice{padding:11px}.seats{gap:7px}.seat{min-height:48px;padding:9px;gap:7px}.seat-team{display:none} }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition-duration:.01ms!important; } }
@@ -87,9 +97,22 @@
       <button id="enterButton" class="enter" type="button" disabled>Entrar a la partida</button>
       <button id="botTestButton" class="bot-test" type="button" disabled>TEST CON BOTS</button>
       <button id="leaveButton" class="leave-seat" type="button">Salir del puesto</button>
+      <button id="adminResetButton" class="admin-reset" type="button">Finalizar partida y vaciar sala (Admin)</button>
       <p class="footnote">La partida comienza al llenarse los cuatro puestos, o puedes completar los puestos libres con bots.</p>
     </section>
   </main>
+  <div id="adminResetModal" class="modal-overlay" aria-hidden="true">
+    <div class="modal-panel">
+      <h3>🔒 Finalizar y vaciar sala</h3>
+      <p>Expulsará a todos los jugadores activos y obligará a entrar nuevamente a la sala.</p>
+      <input id="adminPasswordInput" class="name-input" type="password" inputmode="numeric" autocomplete="off" placeholder="Ingresa la contraseña" />
+      <p id="adminResetError" class="notice" role="status" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button id="adminResetCancel" class="modal-btn" type="button">Cancelar</button>
+        <button id="adminResetConfirm" class="modal-btn danger" type="button">Finalizar y expulsar</button>
+      </div>
+    </div>
+  </div>
   <script>
     const socketUrl = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
     const playerId = localStorage.getItem('domino-player-id') || `player-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
@@ -109,6 +132,13 @@
     let socket;
     let joining = false;
     let serverNotice = '';
+    try {
+      const resetNotice = sessionStorage.getItem('domino-reset-notice');
+      if (resetNotice) {
+        serverNotice = resetNotice;
+        sessionStorage.removeItem('domino-reset-notice');
+      }
+    } catch (error) {}
 
     localStorage.setItem('domino-player-id', playerId);
     nameInput.value = localStorage.getItem('domino-player-name') || '';
@@ -226,7 +256,18 @@
           serverNotice = 'Saliste del puesto de espera.';
           updateEnterButton();
         }
+        if (message.type === 'ROOM_RESET') {
+          joining = false;
+          serverNotice = message.message || 'La sala fue reiniciada por el administrador.';
+          closeAdminResetModal();
+          updateEnterButton();
+        }
         if (message.type === 'ERROR') {
+          if (adminResetModal.classList.contains('show')) {
+            adminResetError.textContent = message.message || 'Contraseña incorrecta.';
+            adminResetConfirm.disabled = false;
+            return;
+          }
           joining = false;
           serverNotice = message.message || 'No fue posible entrar a la sala.';
           updateEnterButton();
@@ -276,6 +317,44 @@
       serverNotice = '';
       leaveButton.disabled = true;
       socket.send(JSON.stringify({ type: 'LEAVE_LOBBY', playerId }));
+    });
+    const adminResetModal = document.getElementById('adminResetModal');
+    const adminPasswordInput = document.getElementById('adminPasswordInput');
+    const adminResetError = document.getElementById('adminResetError');
+    const adminResetConfirm = document.getElementById('adminResetConfirm');
+    function openAdminResetModal() {
+      adminPasswordInput.value = '';
+      adminResetError.textContent = '';
+      adminResetConfirm.disabled = false;
+      adminResetModal.classList.add('show');
+      adminResetModal.setAttribute('aria-hidden', 'false');
+      adminPasswordInput.focus();
+    }
+    function closeAdminResetModal() {
+      adminResetModal.classList.remove('show');
+      adminResetModal.setAttribute('aria-hidden', 'true');
+      adminResetError.textContent = '';
+    }
+    function submitAdminReset() {
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        adminResetError.textContent = 'Sin conexión con el servidor.';
+        return;
+      }
+      const password = adminPasswordInput.value.trim();
+      if (!password) {
+        adminResetError.textContent = 'Escribe la contraseña.';
+        return;
+      }
+      adminResetError.textContent = '';
+      adminResetConfirm.disabled = true;
+      socket.send(JSON.stringify({ type: 'FORCE_RESET_ROOM', password }));
+    }
+    document.getElementById('adminResetButton').addEventListener('click', openAdminResetModal);
+    document.getElementById('adminResetCancel').addEventListener('click', closeAdminResetModal);
+    adminResetConfirm.addEventListener('click', submitAdminReset);
+    adminPasswordInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') submitAdminReset();
+      if (event.key === 'Escape') closeAdminResetModal();
     });
     connect();
   </script>
