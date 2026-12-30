@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DOMINO DEL BARRIO</title>
+  <style>
+    :root {
+      --bg-1: #071d1d;
+      --bg-2: #0d312e;
+      --panel: rgba(16, 31, 30, 0.72);
+      --panel-strong: rgba(8, 20, 18, 0.9);
+      --table: #1b6c49;
+      --table-2: #0f4d35;
+      --gold: #ffd76a;
+      --red: #ff5d5d;
+      --blue: #5cc8ff;
+      --white: #edf6f7;
+      --muted: rgba(237, 246, 247, 0.75);
+      --shadow: rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: radial-gradient(circle at top, #123b37 0%, var(--bg-1) 30%, #040d0c 100%);
+      color: var(--white);
+    }
+
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .screen {
+      display: none;
+      animation: fadeIn 0.35s ease;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      padding: 20px 14px 40px;
+      position: relative;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 14px 10px 10px;
+      background: rgba(4, 13, 12, 0.36);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .app-header h1 {
+      margin: 0;
+      letter-spacing: 0.2rem;
+      font-size: clamp(1.6rem, 4vw, 2.8rem);
+      text-transform: uppercase;
+      text-shadow: 0 0 18px rgba(255, 215, 106, 0.5);
+    }
+
+    .app-header h1 span {
+      color: var(--gold);
+    }
+
+    .connection-status {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 50;
+      background: rgba(7, 19, 17, 0.8);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .connection-status.connected { color: #8ce99a; }
+    .connection-status.disconnected { color: #ff9c9c; }
+
+    .start-shell {
+      max-width: 760px;
+      margin: 54px auto 0;
+      padding: 28px 20px 18px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.24);
+      backdrop-filter: blur(8px);
+    }
+
+    .start-shell h2 {
+      margin: 0 0 20px;
+      text-align: center;
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+    }
+
+    .name-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .name-row input {
+      min-width: 220px;
+      padding: 14px 16px;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      background: rgba(255,255,255,0.06);
+      color: var(--white);
+      font-size: 1rem;
+      outline: none;
+    }
+
+    .name-row input::placeholder { color: rgba(255,255,255,0.55); }
+
+    .primary-btn,
+    .secondary-btn,
+    .ghost-btn {
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+
+    .primary-btn:hover,
+    .secondary-btn:hover,
+    .ghost-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, var(--gold), #ffae00);
+      color: #101010;
+      padding: 13px 18px;
+      min-width: 154px;
+    }
+
+    .secondary-btn {
+      background: linear-gradient(135deg, #2b9c7a, #1f6d53);
+      color: var(--white);
+      padding: 12px 18px;
+    }
+
+    .ghost-btn {
+      background: rgba(255,255,255,0.08);
+      color: var(--white);
+      padding: 10px 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .ghost-btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+    .ghost-btn.available { background: #24795a; border-color: rgba(140,233,154,.55); color: #fff; box-shadow: 0 0 0 2px rgba(140,233,154,.16); }
+
+    .error-text {
+      min-height: 20px;
+      color: #ffc1c1;
+      text-align: center;
+      font-size: 0.9rem;
+      margin-bottom: 14px;
+    }
+
+    .lobby {
+      margin-top: 18px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .lobby h3 {
+      margin: 0 0 12px;
+      text-align: center;
+      color: var(--gold);
+      letter-spacing: 0.06rem;
+      text-transform: uppercase;
+      font-size: 0.9rem;
+    }
+
+    #connectedPlayers {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      min-height: 42px;
+    }
+
+    .player-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--white);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      box-shadow: inset 0 0 10px rgba(255,255,255,0.03);
+    }
+
+    .player-pill .dot {
+      width: 10px;
+      height: 10px;
+      background: #5fe293;
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(95, 226, 147, 0.75);
+    }
+
+    .game-wrap {
+      max-width: 1200px;
+      margin: 28px auto 0;
+      position: relative;
+    }
+    .game-topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; margin-bottom: 8px; }
+
+    .score-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .round-label { margin: 0; color: var(--muted); font-size: .82rem; font-weight: 700; text-transform: uppercase; }
+    .team-score-bar { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-bottom: 10px; }
+    .team-score-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 10px 14px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: rgba(255,255,255,.06); }
+    .team-score-card.red { border-color: rgba(255,93,93,.4); background: rgba(255,93,93,.09); }
+    .team-score-card.blue { border-color: rgba(92,200,255,.4); background: rgba(92,200,255,.09); }
+    .team-score-card strong { font-size: .88rem; }
+    .team-score-card span { color: var(--gold); font-size: 1.15rem; font-weight: 800; white-space: nowrap; }
+
+    .score-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 12px 16px;
+      min-height: 76px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .score-card.active {
+      box-shadow: 0 0 0 2px rgba(255, 215, 106, 0.4), 0 10px 20px rgba(0,0,0,0.18);
+      transform: translateY(-2px);
+    }
+
+    .score-card.red {
+      border-color: rgba(255, 93, 93, 0.35);
+      background: rgba(255, 93, 93, 0.08);
+    }
+
+    .score-card.blue {
+      border-color: rgba(92, 200, 255, 0.35);
+      background: rgba(92, 200, 255, 0.08);
+    }
+
+    .player-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--white);
+    }
+
+    .red .avatar { background: linear-gradient(135deg, #ff6b6b, #ef233c); }
+    .blue .avatar { background: linear-gradient(135deg, #5cc8ff, #1d7ef2); }
+
+    .name-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .player-name-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; }
+    .hand-count { color: var(--muted); font-size: .72rem; font-weight: 700; white-space: nowrap; }
+
+    .team-tag {
+      display: inline-block;
+      width: fit-content;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.7rem;
+      letter-spacing: 0.08rem;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .score-card.red .team-tag { background: rgba(255, 93, 93, 0.22); color: #ff9a9a; }
+    .score-card.blue .team-tag { background: rgba(92, 200, 255, 0.2); color: #9de0ff; }
+
+    .score-value {
+      font-size: clamp(1.5rem, 4vw, 2.2rem);
+      font-weight: 800;
+      color: var(--white);
+    }
+
+    .table-surface {
+      position: relative;
+      min-height: 540px;
+      border-radius: 28px;
+      background: linear-gradient(135deg, var(--table) 0%, var(--table-2) 100%);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: inset 0 0 50px rgba(255,255,255,0.06), 0 30px 60px rgba(0,0,0,0.25);
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+
+    .table-surface::before {
+      content: "";
+      position: absolute;
+      inset: 12px;
+      border: 2px solid rgba(255,215,106,0.22);
+      border-radius: 24px;
+    }
+
+    .table-surface::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, transparent 52%, rgba(0,0,0,0.12));
+      pointer-events: none;
+    }
+
+    .opponents-area {
+      position: absolute;
+      left: 50%;
+      top: 26px;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 70%;
+    }
+
+    .seat-badge {
+      background: rgba(8, 21, 20, 0.5);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .seat-badge.red { border-color: rgba(255,93,93,0.45); }
+    .seat-badge.blue { border-color: rgba(92,200,255,0.45); }
+
+    .board-area {
+      position: absolute;
+      inset: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 4px;
+      box-sizing: border-box;
+    }
+
+    .board-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      padding: 0;
+      box-sizing: border-box;
+      direction: ltr;
+    }
+
+    .board-stage {
+      position: relative;
+      flex: none;
+      transform-origin: center center;
+      overflow: visible;
+    }
+
+    .domino-chip {
+      position: absolute;
+      box-sizing: border-box;
+      border-radius: 6px;
+      background: linear-gradient(155deg, #fffefb 0%, #efe6d5 68%, #ded1b8 100%);
+      color: #161b18;
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1.5px solid rgba(35, 32, 26, 0.58);
+      box-shadow: 0 3px 7px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      font-weight: 800;
+      user-select: none;
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .domino-chip.horizontal {
+      flex-direction: row;
+    }
+
+    .domino-chip.vertical {
+      flex-direction: column;
+    }
+
+    .domino-chip.last-played {
+      border-color: rgba(255, 215, 106, 0.95);
+      box-shadow: 0 0 0 2px rgba(255, 215, 106, 0.45), 0 4px 12px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      z-index: 2;
+    }
+
+    .domino-chip .pip-half {
+      display: grid;
+      grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+      place-items: center;
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+      padding: 2px;
+    }
+
+    .domino-chip.horizontal .pip-half {
+      width: 50%;
+      height: 100%;
+    }
+
+    .domino-chip.vertical .pip-half {
+      width: 100%;
+      height: 50%;
+    }
+
+    .domino-chip .divider {
+      flex: none;
+      background: rgba(25, 28, 25, 0.45);
+      border-radius: 999px;
+    }
+
+    .domino-chip.horizontal .divider {
+      width: 1.5px;
+      height: 76%;
+    }
+
+    .domino-chip.vertical .divider {
+      width: 76%;
+      height: 1.5px;
+    }
+
+    .board-end-target {
+      position: absolute;
+      box-sizing: border-box;
+      border-radius: 7px;
+      border: 2px dashed rgba(255, 215, 106, 0.95);
+      background: rgba(255, 215, 106, 0.22);
+      color: var(--gold);
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 5;
+      padding: 0;
+      box-shadow: 0 0 12px rgba(255, 215, 106, 0.38);
+      transition: background 0.16s ease, transform 0.16s ease;
+    }
+
+    .board-end-target:hover {
+      background: rgba(255, 215, 106, 0.44);
+      color: #fff;
+      transform: scale(1.08);
+    }
+
+    .pip-half { display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); place-items: center; flex: 1 1 0; min-width: 0; min-height: 0; }
+    .pip { display: block; width: clamp(3px, 44%, 7px); min-width: 3px; aspect-ratio: 1; border-radius: 50%; background: transparent; }
+    .pip.on { background: #141916; }
+    .board-open { padding: 10px 16px; border: 1px dashed rgba(255,255,255,.24); border-radius: 6px; color: var(--muted); font-size: .85rem; }
+    .hand-panel { background: rgba(10,19,19,.66); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 14px 14px 10px; box-shadow: 0 12px 30px rgba(0,0,0,.16); }
+    .hand-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .hand-top h3 { margin: 0; font-size: 1rem; letter-spacing: .08rem; text-transform: uppercase; color: var(--gold); }
+    .hand-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; min-height: 62px; }
+    .tile { width: 72px; height: 48px; padding: 5px 7px; border: 0; border-radius: 12px; background: linear-gradient(135deg,#f0c98f,#b88b57); color: #1a1a1a; font-weight: 800; cursor: pointer; box-shadow: 0 10px 25px rgba(0,0,0,.15); transition: transform .18s ease,box-shadow .18s ease; display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .tile:hover { transform: translateY(-4px) scale(1.06); box-shadow: 0 16px 24px rgba(0,0,0,.2); }
+    .tile .pip { width: clamp(3px,.38em,6px); }
+    .tile .divider { width: 2px; height: 52%; background: rgba(17,17,17,.45); border-radius: 999px; }
+    .tile.disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .tile.double { width: 48px; height: 70px; }
+    .placement-options { display: none; justify-content: center; gap: 8px; margin-top: 10px; }
+    .placement-options.show { position: static; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 100%; transform: none; padding: 8px 4px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+    .placement-options button { min-height: 42px; padding: 8px 14px; border: 1px solid rgba(255,215,106,.45); border-radius: 10px; background: rgba(255,215,106,.13); color: var(--white); font-weight: 700; }
+    .placement-prompt { display: flex; align-items: center; padding: 0 8px; color: var(--gold); font-size: .88rem; font-weight: 800; }
+    .tile.selected { outline: 3px solid var(--gold); outline-offset: 2px; }
+    .drop-zone { position: absolute; top: 50%; z-index: 3; transform: translateY(-50%); width: 42px; height: 82px; border: 1px dashed transparent; border-radius: 10px; color: transparent; background: transparent; }
+    .drop-zone.left { left: 4px; } .drop-zone.right { right: 4px; }
+    .drop-zone.ready { border-color: rgba(255,215,106,.72); background: rgba(255,215,106,.12); }
+    .drop-zone.hover { background: rgba(255,215,106,.38); border-style: solid; }
+    .chat-box { position: fixed; right: 18px; bottom: 76px; z-index: 25; width: min(300px,calc(100vw - 24px)); padding: 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 18px; background: rgba(8,15,15,.92); display: none; }
+    .chat-box.open { display: block; } .chat-launch { position: fixed; right: 18px; bottom: 18px; z-index: 31; }
+    .history-launch { position: fixed; left: 18px; bottom: 18px; z-index: 31; }
+    .live-history-panel { position: fixed; left: 18px; bottom: 76px; z-index: 30; display: none; flex-direction: column; gap: 10px; width: min(370px,calc(100vw - 24px)); max-height: min(48vh,380px); box-sizing: border-box; padding: 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; background: rgba(8,15,15,.96); box-shadow: 0 14px 34px rgba(0,0,0,.34); }
+    .live-history-panel.open { display: flex; }
+    .live-history-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .live-history-header strong { color: var(--gold); font-size: .9rem; }
+    .live-history-text { width: 100%; min-height: 112px; max-height: min(38vh,290px); box-sizing: border-box; resize: vertical; padding: 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; background: rgba(2,9,8,.82); color: var(--white); font: .76rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow: auto; }
+    @media (orientation: landscape) and (max-height: 620px) {
+      .live-history-panel { bottom: 70px; width: min(340px,calc(100vw - 24px)); max-height: 50vh; padding: 10px; }
+      .live-history-text { min-height: 88px; max-height: 38vh; }
+    }
+    .turn-banner { position: static; display: none; max-width: min(70%, 420px); margin: 0 0 0 auto; padding: 6px 11px; border-radius: 999px; background: rgba(7,14,13,.82); color: var(--gold); font-size: .82rem; font-weight: 800; text-align: center; }
+    .modal-overlay { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; background: rgba(2,8,8,.7); }
+    .modal-overlay.show { display: flex; }
+    .modal-panel { width: min(540px,calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 24px 22px; border: 1px solid rgba(255,255,255,.1); border-radius: 24px; background: #101a18; }
+    @media (max-width: 768px) {
+      .board-area { inset: 16px; justify-content: center; padding: 4px; }
+      .hand-panel { padding: 12px 8px 10px; }
+      .hand-row { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); justify-items: center; gap: 8px; max-height: min(30vh,220px); min-height: 62px; overflow: auto; padding: 6px; }
+      .tile { width: min(100%,58px); height: 48px; }
+      .tile.double { height: 70px; width: min(100%,58px); }
+    }
+    @media (max-width: 380px) { .app-header h1 { font-size: 1.45rem; } .score-card { padding: 7px 6px; } .score-value { font-size: 1.3rem; } .team-tag { letter-spacing: 0; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+    @media (orientation: portrait) and (max-width: 1024px) {
+      body.game-active .app-shell { visibility: hidden; }
+      body.game-active .orientation-notice { position: fixed; inset: 0; z-index: 250; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; background: #09271f; color: var(--white); text-align: center; }
+      .orientation-notice h2 { margin: 0; color: var(--gold); font-size: 1.45rem; }
+      .orientation-notice p { max-width: 340px; margin: 0; color: var(--muted); }
+      .orientation-notice button { min-height: 46px; padding: 10px 16px; border: 1px solid rgba(255,215,106,.45); border-radius: 9px; background: rgba(255,215,106,.12); color: var(--white); font-weight: 700; }
+    }
+    @media (orientation: landscape) and (max-height: 620px) {
+      .app-shell { padding: 4px 12px 10px; }
+      .app-header { padding: 5px 10px; }
+      .game-wrap { margin-top: 8px; }
+      .game-topline { min-height: 28px; margin-bottom: 4px; }
+      .team-score-bar { margin-bottom: 6px; }
+      .team-score-card { min-height: 40px; padding: 5px 10px; }
+      .score-bar { gap: 6px; margin-bottom: 8px; }
+      .score-card { min-height: 46px; padding: 5px 9px; }
+      .table-surface { min-height: 44vh; margin-bottom: 8px; }
+      .board-area { inset: 16px 16px 12px; padding: 4px; }
+      .hand-panel { padding: 8px; }
+      .hand-row { max-height: 22vh; }
+      .modal-panel { max-height: calc(100dvh - 16px); padding: 14px; }
+    }
+
+    /* Fichas de la mano con proporción de dominó (1:2) y puntos tipo dado. */
+    .tile {
+      box-sizing: border-box;
+      border: 1px solid rgba(42,34,22,.34);
+      border-radius: 7px;
+      background: linear-gradient(145deg,#fffdf8,#e7d9bf);
+      color: #17201c;
+      font-size: 13px;
+      box-shadow: 0 4px 10px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.8);
+    }
+    .tile:hover { transform: translateY(-3px); }
+    .tile .pip { width: clamp(3px,38%,5px); }
+    .tile .divider { flex: none; background: rgba(25,28,25,.48); }
+    .hand-row > .tile:not(.double),
+    .hand-row > .tile.double {
+      flex: 0 0 27px !important; width: 27px !important; min-width: 27px !important;
+      height: 54px !important; flex-direction: column !important; padding: 1px !important; gap: 0;
+    }
+    .hand-row > .tile .pip-half { flex: 0 0 50% !important; width: 100% !important; height: 50% !important; padding: 1px; }
+    .hand-row > .tile .divider { width: 76% !important; height: 2px !important; }
+    @media (max-width: 768px) {
+      .hand-row > .tile:not(.double), .hand-row > .tile.double { flex: none !important; width: 24px !important; min-width: 24px !important; height: 48px !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <h1>DOMINO <span>DEL BARRIO</span></h1>
+    </header>
+
+    <div id="connectionStatus" class="connection-status disconnected">⚡ Conectando...</div>
+
+    <section id="startScreen" class="screen active">
+      <div class="start-shell">
+        <h2>🎯 Unirse a la partida</h2>
+
+        <div class="name-row">
+          <input id="playerNameInput" type="text" maxlength="15" placeholder="Escribe tu nombre" />
+          <button id="joinButton" class="primary-btn">🚀 Entrar</button>
+        </div>
+
+        <div id="nameError" class="error-text"></div>
+
+        <div class="lobby">
+          <h3>Plazas de la sala · 4 jugadores</h3>
+          <div id="connectedPlayers"></div>
+          <p id="lobbyStatus" class="lobby-status">Esperando jugadores para iniciar</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="gameScreen" class="screen">
+      <div class="game-wrap">
+        <div class="game-topline">
+          <div id="roundLabel" class="round-label">Ronda 1</div>
+          <div id="turnBanner" class="turn-banner">Tu turno</div>
+        </div>
+        <div id="teamScoreBar" class="team-score-bar"></div>
+        <div id="scoreBar" class="score-bar"></div>
+
+        <div class="table-surface">
+          <div class="opponents-area" id="opponentsArea"></div>
+
+          <div class="board-area">
+            <button class="drop-zone left" data-side="left" aria-label="Colocar ficha a la izquierda"></button>
+            <div id="boardRow" class="board-row"></div>
+            <button class="drop-zone right" data-side="right" aria-label="Colocar ficha a la derecha"></button>
+          </div>
+        </div>
+
+        <div class="hand-panel">
+          <div class="hand-top">
+            <h3>Mis fichas</h3>
+            <div class="hand-actions">
+              <button id="passButton" class="ghost-btn" type="button">Pasar turno</button>
+              <button id="exitButton" class="ghost-btn exit-btn" type="button">Salir</button>
+            </div>
+          </div>
+          <div id="myHand" class="hand-row"></div>
+          <div id="placementOptions" class="placement-options" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <button id="historyToggle" class="ghost-btn history-launch" type="button" aria-expanded="false" aria-controls="liveHistoryPanel">Jugadas</button>
+      <aside id="liveHistoryPanel" class="live-history-panel" aria-hidden="true">
+        <div class="live-history-header">
+          <strong>Historial y estado de jugadas</strong>
+          <button id="historyClose" class="chat-close" type="button" aria-label="Cerrar historial">Cerrar</button>
+        </div>
+        <textarea id="livePlayHistory" class="live-history-text" aria-label="Historial y diagnóstico de jugadas" readonly></textarea>
+      </aside>
+      <button id="chatToggle" class="chat-launch" type="button" aria-expanded="false">Chat</button>
+      <aside id="chatBox" class="chat-box" aria-hidden="true">
+        <div class="chat-header">
+          <span>Chat</span>
+          <button id="chatClose" class="chat-close" type="button" aria-label="Cerrar chat">Cerrar</button>
+        </div>
+        <div id="chatMessages" class="chat-messages"></div>
+        <div class="chat-input-row">
+          <input id="chatInput" type="text" placeholder="Escribe un mensaje" />
+          <button id="chatSendBtn" class="secondary-btn" type="button">Enviar</button>
+        </div>
+      </aside>
+    </section>
+
+    <div id="messageToast" class="message-toast" role="status" aria-live="polite"></div>
+
+    <div id="gameOverModal" class="modal-overlay">
+      <div class="modal-panel">
+        <h2>🏆 Fin de partida</h2>
+        <div id="winnerText" class="winner-box">Ganador: ...</div>
+        <div id="teamResultSummary" class="summary-box"></div>
+        <div id="scoreSummary" class="summary-box"></div>
+        <section class="history-panel">
+          <h3>Historial de la partida</h3>
+          <ol id="playHistory" class="history-list"></ol>
+        </section>
+        <button id="continueButton" class="primary-btn" type="button">Continuar</button>
+        <div id="continueStatus" class="continue-status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+  <div id="orientationNotice" class="orientation-notice" role="status">
+    <h2>Gira el dispositivo</h2>
+    <p>DOMINO DEL BARRIO se juega en horizontal en celulares y tabletas.</p>
+    <button id="orientationButton" type="button">Intentar modo horizontal</button>
+  </div>
+
+  <script>
+    const wsUrl = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
+    let socket = null;
+    let currentPlayerId = localStorage.getItem('domino-player-id') || `player-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+    let selectedTileIndex = null;
+    let activeDrag = null;
+    let suppressTileClickUntil = 0;
+    let chatToastTimer = null;
+    let audioContext = null;
+    let lastActivitySentAt = 0;
+    let lastMoveError = '';
+    let lastHistoryAutoOpenTurn = null;
+    let lastLayoutReportKey = '';
+    const placementSafetyCache = new WeakMap();
+    let state = {
+      phase: 'waiting',
+      currentTurn: null,
+      players: [],
+      board: [],
+      myPlayerId: currentPlayerId,
+      myHand: []
+    };
+
+    localStorage.setItem('domino-player-id', currentPlayerId);
+
+    function setConnectionStatus(isConnected) {
+      const status = document.getElementById('connectionStatus');
+      status.classList.toggle('connected', isConnected);
+      status.classList.toggle('disconnected', !isConnected);
+      status.textContent = isConnected ? '✅ Conectado' : '⚡ Conectando...';
+    }
+
+    function connectWebSocket() {
+      if (socket) return;
+
+      socket = new WebSocket(wsUrl);
+
+      socket.onopen = () => {
+        setConnectionStatus(true);
+        lastLayoutReportKey = '';
+        const savedName = localStorage.getItem('domino-player-name');
+        if (savedName) {
+          socket.send(JSON.stringify({ type: 'JOIN_GAME', playerId: currentPlayerId, name: savedName }));
+        }
+      };
+
+      socket.onclose = () => {
+        setConnectionStatus(false);
+        socket = null;
+        setTimeout(connectWebSocket, 1800);
+      };
+
+      socket.onerror = () => {
+        showToast('No se pudo conectar al servidor', true);
+      };
+
+      socket.onmessage = (event) => {
+        const message = JSON.parse(event.data);
+
+        switch (message.type) {
+          case 'CONNECTION_OK':
+            state = {
+              ...state,
+              phase: message.phase || state.phase,
+              players: message.players || state.players,
+              teamScores: message.teamScores || state.teamScores
+            };
+            renderAll();
+            break;
+
+          case 'GAME_STATE':
+            lastMoveError = '';
+            state = {
+              ...message,
+              myPlayerId: message.myPlayerId || currentPlayerId,
+              myHand: message.myHand || []
+            };
+            renderAll();
+            break;
+
+          case 'CHAT':
+            addChatMessage(message.sender || 'Jugador', message.text);
+            showMessageToast(`${message.sender || 'Jugador'}: ${message.text}`);
+            playSoftSound('chat');
+            break;
+
+          case 'ERROR':
+            if (state.phase === 'ended') {
+              document.getElementById('continueButton').disabled = false;
+            }
+            lastMoveError = message.message || 'Error';
+            showToast(lastMoveError, true);
+            if (state.phase === 'playing') {
+              renderLiveHistory();
+              setLiveHistoryOpen(true);
+            }
+            break;
+
+          case 'GAME_END':
+            showGameResult(message);
+            break;
+
+          case 'LEAVE_ACK':
+            window.location.assign('/');
+            break;
+
+          case 'CONTINUE_ACK':
+            document.getElementById('gameOverModal').classList.remove('show');
+            if (message.gameMode === 'bots') window.location.assign('/');
+            break;
+
+          default:
+            break;
+        }
+      };
+    }
+
+    window.addEventListener('resize', () => {
+      renderBoard();
+      sendBoardLayoutReport();
+    });
+    document.getElementById('historyToggle').addEventListener('click', () => {
+      const panel = document.getElementById('liveHistoryPanel');
+      setLiveHistoryOpen(!panel.classList.contains('open'));
+    });
+    document.getElementById('historyClose').addEventListener('click', () => setLiveHistoryOpen(false));
+
+    function renderAll() {
+      renderLobby();
+      renderScoreBoard();
+      renderBoard();
+      renderMyHand();
+      renderTurnBanner();
+      renderLiveHistory();
+      renderScreen();
+      renderContinueState();
+      sendBoardLayoutReport();
+    }
+
+    function renderScreen() {
+      const startScreen = document.getElementById('startScreen');
+      const gameScreen = document.getElementById('gameScreen');
+      const inGame = state.phase === 'playing' || state.phase === 'ended';
+      document.body.classList.toggle('game-active', inGame);
+      if (state.phase === 'waiting') document.getElementById('gameOverModal').classList.remove('show');
+
+      if (inGame) {
+        startScreen.classList.remove('active');
+        gameScreen.classList.add('active');
+      } else {
+        gameScreen.classList.remove('active');
+        startScreen.classList.add('active');
+      }
+    }
+
+    function renderLobby() {
+      const container = document.getElementById('connectedPlayers');
+      const players = state.players || [];
+      container.innerHTML = Array.from({ length: 4 }, (_, index) => {
+        const player = players[index];
+        if (!player) return '<span class="player-pill offline"><span class="dot"></span> Plaza libre</span>';
+        const status = player.isBot ? 'Bot activo' : player.autoPlay ? 'Bot temporal' : player.connected === false ? 'Reconectando' : 'Conectado';
+        const statusClass = player.isBot ? 'bot' : player.connected === false ? 'offline' : '';
+        return `<span class="player-pill ${statusClass}"><span class="dot"></span>${escapeHTML(player.name || 'Jugador')} · ${status}</span>`;
+      }).join('');
+      const lobbyStatus = document.getElementById('lobbyStatus');
+      lobbyStatus.textContent = players.length === 4
+        ? 'Sala completa · iniciando partida'
+        : `Hay ${players.length} de 4 jugadores · faltan ${4 - players.length}`;
+    }
+
+    function renderScoreBoard() {
+      const bar = document.getElementById('scoreBar');
+      const players = state.players || [];
+      const teamScores = state.teamScores || { rojo: 0, azul: 0 };
+
+      bar.innerHTML = players.map((player) => {
+        const teamClass = player.team === 'rojo' ? 'red' : 'blue';
+        const isActive = player.id === state.currentTurn && state.phase === 'playing';
+        const handCount = Math.max(0, Number(player.handCount) || 0);
+        const handLabel = `${handCount} ${handCount === 1 ? 'ficha' : 'fichas'}`;
+        return `
+          <div class="score-card ${teamClass} ${isActive ? 'active' : ''}">
+            <div class="player-meta">
+              <div class="avatar">${player.team === 'rojo' ? 'R' : 'A'}</div>
+              <div class="name-wrap">
+                <div class="player-name-line"><strong>${escapeHTML(player.name || 'Jugador')}</strong><span class="hand-count">${handLabel}</span></div>
+                <span class="team-tag">${player.isBot ? 'Bot' : player.autoPlay ? 'Bot temporal' : player.connected === false ? 'Volviendo' : player.team === 'rojo' ? 'Rojo' : 'Azul'}</span>
+              </div>
+            </div>
+            <div class="score-value">${player.score || 0}</div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('roundLabel').textContent = `Ronda ${state.roundNumber || 1}`;
+      document.getElementById('teamScoreBar').innerHTML = `
+        <div class="team-score-card red"><strong>Equipo 1 · Jugadores 1 y 3</strong><span>${teamScores.rojo || 0} / 100</span></div>
+        <div class="team-score-card blue"><strong>Equipo 2 · Jugadores 2 y 4</strong><span>${teamScores.azul || 0} / 100</span></div>
+      `;
+    }
+
+    function renderPipHalf(value, orientation = 'horizontal') {
+      const patterns = {
+        0: [], 1: [4], 2: [0, 8], 3: [0, 4, 8],
+        4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8],
+        6: orientation === 'horizontal' ? [0, 1, 2, 6, 7, 8] : [0, 2, 3, 5, 6, 8]
+      };
+      const active = patterns[value] || [];
+      return `<span class="pip-half">${Array.from({ length: 9 }, (_, i) => `<i class="pip${active.includes(i) ? ' on' : ''}"></i>`).join('')}</span>`;
+    }
+
+    function renderPipTile(left, right, orientation = 'horizontal') {
+      return `${renderPipHalf(left, orientation)}<span class="divider"></span>${renderPipHalf(right, orientation)}`;
+    }
+
+    function getBoardTileOrientation(tile) {
+      if (tile.orientation === 'horizontal' || tile.orientation === 'vertical') return tile.orientation;
+      if (Number(tile.left) === Number(tile.right)) return 'vertical';
+      return 'horizontal';
+    }
+
+    function collectBranchChain(parentTile, arm, expectedVal, armByTileId, outList) {
+      const branches = parentTile.branches || {};
+      const activePath = (branches.top && branches.top.length)
+        ? branches.top
+        : (branches.bottom && branches.bottom.length)
+          ? branches.bottom
+          : [];
+      let currentVal = expectedVal;
+      for (const child of activePath) {
+        const left = Number(child.left);
+        const right = Number(child.right);
+        const inVal = left === currentVal ? left : right === currentVal ? right : left;
+        const outVal = left === inVal ? right : left;
+        armByTileId.set(child.id, arm);
+        outList.push({
+          tile: child,
+          inVal,
+          outVal,
+          isDouble: left === right,
+          arm
+        });
+        currentVal = outVal;
+        if (left === right) {
+          currentVal = collectBranchChain(child, arm, currentVal, armByTileId, outList);
+        }
+      }
+      return currentVal;
+    }
+
+    function extractBoardChains(board = state.board || []) {
+      const armByTileId = new Map();
+      if (!board.length) {
+        return { openingTile: null, openingIndex: -1, leftArm: [], rightArm: [], armByTileId, leftEndValue: null, rightEndValue: null, lastPlayedId: null };
+      }
+
+      const openingIndex = Math.max(0, board.findIndex((tile) => tile.opening));
+      const openingTile = board[openingIndex];
+      armByTileId.set(openingTile.id, 'opening');
+
+      const leftArm = [];
+      let leftVal = Number(openingTile.left);
+      for (let i = openingIndex - 1; i >= 0; i--) {
+        const tile = board[i];
+        const left = Number(tile.left);
+        const right = Number(tile.right);
+        const inVal = right === leftVal ? right : left === leftVal ? left : right;
+        const outVal = right === inVal ? left : right;
+        armByTileId.set(tile.id, 'left');
+        leftArm.push({ tile, inVal, outVal, isDouble: left === right, arm: 'left' });
+        leftVal = outVal;
+        if (left === right && !tile.opening) {
+          leftVal = collectBranchChain(tile, 'left', leftVal, armByTileId, leftArm);
+        }
+      }
+
+      const rightArm = [];
+      let rightVal = Number(openingTile.right);
+      for (let i = openingIndex + 1; i < board.length; i++) {
+        const tile = board[i];
+        const left = Number(tile.left);
+        const right = Number(tile.right);
+        const inVal = left === rightVal ? left : right === rightVal ? right : left;
+        const outVal = left === inVal ? right : left;
+        armByTileId.set(tile.id, 'right');
+        rightArm.push({ tile, inVal, outVal, isDouble: left === right, arm: 'right' });
+        rightVal = outVal;
+        if (left === right && !tile.opening) {
+          rightVal = collectBranchChain(tile, 'right', rightVal, armByTileId, rightArm);
+        }
+      }
+
+      let lastPlayedId = openingTile.id || 0;
+      for (const entry of leftArm) lastPlayedId = Math.max(lastPlayedId, entry.tile.id || 0);
+      for (const entry of rightArm) lastPlayedId = Math.max(lastPlayedId, entry.tile.id || 0);
+
+      return {
+        openingTile,
+        openingIndex,
+        leftArm,
+        rightArm,
+        armByTileId,
+        leftEndValue: leftVal,
+        rightEndValue: rightVal,
+        lastPlayedId
+      };
+    }
+
+    function getArmForSide(side, board = state.board || []) {
+      if (side === 'left') return 'left';
+      if (side === 'right') return 'right';
+      if (side && side.startsWith('branch:')) {
+        const parentId = Number(side.split(':')[1]);
+        const { armByTileId } = extractBoardChains(board);
+        const arm = armByTileId.get(parentId);
+        if (arm === 'left' || arm === 'right') return arm;
+      }
+      return 'right';
+    }
+
+    function layoutDominoArm(armItems, openingPlaced, initialDir, turnVert, limitX) {
+      const placed = [];
+      let prev = openingPlaced;
+      let dir = initialDir;
+      let nextHorizDir = initialDir === 'R' ? 'L' : 'R';
+
+      for (const item of armItems) {
+        let cx = 0;
+        let cy = 0;
+        let w = 2;
+        let h = 1;
+        let orient = 'horizontal';
+        let values = [item.inVal, item.outVal];
+
+        if (dir === 'R' || dir === 'L') {
+          const pastLimit = dir === 'R'
+            ? (prev.cx + prev.w / 2 >= limitX)
+            : (prev.cx - prev.w / 2 <= -limitX);
+          const canTurn = pastLimit && !prev.isDouble && !item.isDouble;
+
+          if (canTurn) {
+            const exitX = dir === 'R' ? prev.cx + 0.5 : prev.cx - 0.5;
+            orient = 'vertical';
+            w = 1;
+            h = 2;
+            cx = exitX;
+            cy = turnVert === 'U' ? prev.cy - 1.5 : prev.cy + 1.5;
+            values = turnVert === 'U' ? [item.outVal, item.inVal] : [item.inVal, item.outVal];
+            nextHorizDir = dir === 'R' ? 'L' : 'R';
+            dir = turnVert;
+          } else {
+            if (item.isDouble) {
+              orient = 'vertical';
+              w = 1;
+              h = 2;
+              values = [item.inVal, item.outVal];
+            } else {
+              orient = 'horizontal';
+              w = 2;
+              h = 1;
+              values = dir === 'R' ? [item.inVal, item.outVal] : [item.outVal, item.inVal];
+            }
+            cy = prev.cy;
+            cx = dir === 'R'
+              ? prev.cx + prev.w / 2 + w / 2
+              : prev.cx - prev.w / 2 - w / 2;
+          }
+        } else {
+          const canCompleteTurn = !prev.isDouble && !item.isDouble;
+          if (canCompleteTurn) {
+            orient = 'horizontal';
+            w = 2;
+            h = 1;
+            cy = dir === 'U' ? prev.cy - 1.5 : prev.cy + 1.5;
+            cx = nextHorizDir === 'L' ? prev.cx - 0.5 : prev.cx + 0.5;
+            values = nextHorizDir === 'R' ? [item.inVal, item.outVal] : [item.outVal, item.inVal];
+            dir = nextHorizDir;
+          } else {
+            if (item.isDouble) {
+              orient = 'horizontal';
+              w = 2;
+              h = 1;
+              values = [item.inVal, item.outVal];
+            } else {
+              orient = 'vertical';
+              w = 1;
+              h = 2;
+              values = dir === 'U' ? [item.outVal, item.inVal] : [item.inVal, item.outVal];
+            }
+            cx = prev.cx;
+            cy = dir === 'U'
+              ? prev.cy - prev.h / 2 - h / 2
+              : prev.cy + prev.h / 2 + h / 2;
+          }
+        }
+
+        const node = {
+          tile: item.tile,
+          cx,
+          cy,
+          w,
+          h,
+          orient,
+          values,
+          isDouble: item.isDouble,
+          arm: item.arm
+        };
+        placed.push(node);
+        prev = node;
+      }
+
+      // Posición visual del marcador interactivo en el extremo abierto del brazo.
+      let targetCx = prev.cx;
+      let targetCy = prev.cy;
+      if (dir === 'R' || dir === 'L') {
+        const pastLimit = dir === 'R'
+          ? (prev.cx + prev.w / 2 >= limitX)
+          : (prev.cx - prev.w / 2 <= -limitX);
+        if (pastLimit && !prev.isDouble) {
+          targetCx = dir === 'R' ? prev.cx + 0.5 : prev.cx - 0.5;
+          targetCy = turnVert === 'U' ? prev.cy - 1.15 : prev.cy + 1.15;
+        } else {
+          targetCx = dir === 'R' ? prev.cx + prev.w / 2 + 0.65 : prev.cx - prev.w / 2 - 0.65;
+          targetCy = prev.cy;
+        }
+      } else if (!prev.isDouble) {
+        targetCx = nextHorizDir === 'L' ? prev.cx - 0.5 : prev.cx + 0.5;
+        targetCy = dir === 'U' ? prev.cy - 1.65 : prev.cy + 1.65;
+      } else {
+        targetCx = prev.cx;
+        targetCy = dir === 'U' ? prev.cy - prev.h / 2 - 0.65 : prev.cy + prev.h / 2 + 0.65;
+      }
+
+      return { placed, target: { cx: targetCx, cy: targetCy, w: 0.96, h: 0.96 } };
+    }
+
+    function computeDominoLayout(board, boardArea) {
+      const chains = extractBoardChains(board);
+      if (!chains.openingTile) return null;
+
+      const areaW = boardArea?.clientWidth || 960;
+      const areaH = boardArea?.clientHeight || 480;
+      const aspect = areaW / Math.max(1, areaH);
+      const limitX = Math.max(5.5, Math.min(8.5, Math.round(aspect * 3.0 * 2) / 2));
+
+      const openingTile = chains.openingTile;
+      const openingIsDouble = Number(openingTile.left) === Number(openingTile.right);
+      const openingPlaced = {
+        tile: openingTile,
+        cx: 0,
+        cy: 0,
+        w: openingIsDouble ? 1 : 2,
+        h: openingIsDouble ? 2 : 1,
+        orient: openingIsDouble ? 'vertical' : 'horizontal',
+        values: [Number(openingTile.left), Number(openingTile.right)],
+        isDouble: openingIsDouble,
+        arm: 'opening'
+      };
+
+      const rightLayout = layoutDominoArm(chains.rightArm, openingPlaced, 'R', 'U', limitX);
+      const leftLayout = layoutDominoArm(chains.leftArm, openingPlaced, 'L', 'D', limitX);
+
+      return {
+        tiles: [openingPlaced, ...leftLayout.placed, ...rightLayout.placed],
+        targets: {
+          left: { ...leftLayout.target, value: chains.leftEndValue },
+          right: { ...rightLayout.target, value: chains.rightEndValue }
+        },
+        lastPlayedId: chains.lastPlayedId
+      };
+    }
+
+    function getCurrentChainOrientation(side, tiles = state.board || []) {
+      let previousTile = null;
+      if (side === 'left' || side === 'right') {
+        previousTile = side === 'left' ? tiles[0] : tiles[tiles.length - 1];
+        if (!previousTile || previousTile.opening) return 'horizontal';
+      } else if (side?.startsWith('branch:')) {
+        const [, parentId, direction] = side.split(':');
+        const parent = findBoardTileById(tiles, Number(parentId));
+        const path = parent?.branches?.[direction] || [];
+        if (path.length) previousTile = path[path.length - 1];
+        else return 'vertical';
+      }
+      return previousTile ? getBoardTileOrientation(previousTile) : 'horizontal';
+    }
+
+    function getNextDoubleOrientation(side, tiles = state.board || []) {
+      return getCurrentChainOrientation(side, tiles) === 'vertical' ? 'horizontal' : 'vertical';
+    }
+
+    function getPlacementOrientationForBoard(domino, side, tiles = state.board || []) {
+      const isDouble = Number(domino.left) === Number(domino.right);
+      if (isDouble) return getNextDoubleOrientation(side, tiles);
+      return getCurrentChainOrientation(side, tiles);
+    }
+
+    function fitBoardToArea(boardRow) {
+      const boardArea = boardRow.closest('.board-area');
+      const stage = boardRow.querySelector('.board-stage');
+      if (!boardArea || !stage) return;
+
+      const safeMargin = 16;
+      const availableWidth = Math.max(1, boardArea.clientWidth - safeMargin * 2);
+      const availableHeight = Math.max(1, boardArea.clientHeight - safeMargin * 2);
+      const contentWidth = Math.max(1, stage.offsetWidth);
+      const contentHeight = Math.max(1, stage.offsetHeight);
+      const scale = Math.min(1.35, availableWidth / contentWidth, availableHeight / contentHeight);
+      stage.style.transform = `scale(${scale})`;
+    }
+
+    function renderBoard() {
+      const boardRow = document.getElementById('boardRow');
+      const boardArea = boardRow?.closest('.board-area');
+      const board = state.board || [];
+      boardRow.style.transform = 'none';
+
+      if (!board.length) {
+        boardRow.style.height = '';
+        const starter = (state.players || []).find((player) => player.id === state.currentTurn);
+        boardRow.innerHTML = starter ? `<div class="board-open">${escapeHTML(starter.name)} abre la ronda</div>` : '';
+        return;
+      }
+
+      const layout = computeDominoLayout(board, boardArea);
+      if (!layout) return;
+
+      const U = 34;
+      const isMyTurn = state.currentTurn === state.myPlayerId && state.phase === 'playing';
+      const selectedDomino = (isMyTurn && selectedTileIndex !== null) ? state.myHand[selectedTileIndex] : null;
+      const activePlacements = selectedDomino ? getValidPlacements(selectedDomino) : [];
+
+      const boxes = layout.tiles.map((t) => ({
+        left: t.cx - t.w / 2,
+        right: t.cx + t.w / 2,
+        top: t.cy - t.h / 2,
+        bottom: t.cy + t.h / 2
+      }));
+
+      activePlacements.forEach((placement) => {
+        const target = layout.targets[placement.arm];
+        if (!target) return;
+        boxes.push({
+          left: target.cx - target.w / 2,
+          right: target.cx + target.w / 2,
+          top: target.cy - target.h / 2,
+          bottom: target.cy + target.h / 2
+        });
+      });
+
+      const minX = Math.min(...boxes.map((b) => b.left));
+      const maxX = Math.max(...boxes.map((b) => b.right));
+      const minY = Math.min(...boxes.map((b) => b.top));
+      const maxY = Math.max(...boxes.map((b) => b.bottom));
+      const stageW = Math.max(U, Math.round((maxX - minX) * U));
+      const stageH = Math.max(U, Math.round((maxY - minY) * U));
+
+      const tilesHtml = layout.tiles.map((t) => {
+        const leftPx = (t.cx - t.w / 2 - minX) * U;
+        const topPx = (t.cy - t.h / 2 - minY) * U;
+        const widthPx = t.w * U;
+        const heightPx = t.h * U;
+        const isLast = t.tile.id === layout.lastPlayedId && layout.tiles.length > 1;
+        return `<div class="domino-chip ${t.orient}${isLast ? ' last-played' : ''}" data-tile-id="${t.tile.id}" data-arm="${t.arm}" style="left:${leftPx}px;top:${topPx}px;width:${widthPx}px;height:${heightPx}px;">${renderPipTile(t.values[0], t.values[1], t.orient)}</div>`;
+      }).join('');
+
+      const targetsHtml = activePlacements.map((placement) => {
+        const target = layout.targets[placement.arm];
+        if (!target) return '';
+        const leftPx = (target.cx - target.w / 2 - minX) * U;
+        const topPx = (target.cy - target.h / 2 - minY) * U;
+        const widthPx = target.w * U;
+        const heightPx = target.h * U;
+        const armName = placement.arm === 'left' ? 'extremo izquierdo' : 'extremo derecho';
+        return `<button type="button" class="board-end-target" data-side="${escapeHTML(placement.side)}" data-orientation="${escapeHTML(placement.orientation)}" title="Jugar por ${target.value} (${armName})" aria-label="Jugar por ${target.value} en ${armName}" style="left:${leftPx}px;top:${topPx}px;width:${widthPx}px;height:${heightPx}px;">${target.value}</button>`;
+      }).join('');
+
+      boardRow.style.height = '100%';
+      boardRow.innerHTML = `<div class="board-stage" style="width:${stageW}px;height:${stageH}px;">${tilesHtml}${targetsHtml}</div>`;
+      boardRow.querySelectorAll('.board-end-target').forEach((button) => {
+        button.addEventListener('click', () => {
+          if (selectedTileIndex === null) return;
+          playTile(selectedTileIndex, button.dataset.side, button.dataset.orientation);
+        });
+      });
+      fitBoardToArea(boardRow);
+    }
+
+    function renderMyHand() {
+      const hand = document.getElementById('myHand');
+      const myHand = state.myHand || [];
+      const isMyTurn = state.currentTurn === state.myPlayerId && state.phase === 'playing';
+
+      hand.innerHTML = '';
+      if (!isMyTurn || selectedTileIndex === null || !myHand[selectedTileIndex]) clearPlacementOptions();
+
+      myHand.forEach((domino, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `tile ${domino.left === domino.right ? 'double' : ''} ${index === selectedTileIndex ? 'selected' : ''}`.trim();
+        const handSize = window.matchMedia('(max-width: 768px)').matches ? 24 : 27;
+        button.style.cssText = `flex: 0 0 ${handSize}px; width: ${handSize}px; min-width: ${handSize}px; height: ${handSize * 2}px; flex-direction: column; padding: 1px;`;
+        const handOrientation = 'vertical';
+        button.innerHTML = renderPipTile(domino.left, domino.right, handOrientation);
+        const matchingSides = getMatchingSides(domino);
+        button.disabled = !isMyTurn || matchingSides.length === 0;
+        if (button.disabled) button.classList.add('disabled');
+        button.addEventListener('click', () => {
+          if (Date.now() < suppressTileClickUntil) return;
+          selectTile(index);
+        });
+        button.addEventListener('pointerdown', (event) => beginTileDrag(event, index, button));
+        hand.appendChild(button);
+      });
+
+      if (isMyTurn && selectedTileIndex !== null && myHand[selectedTileIndex]) {
+        renderPlacementOptions(selectedTileIndex);
+      }
+
+      const passButton = document.getElementById('passButton');
+      // Pasar depende de si alguna ficha coincide con un extremo abierto, no de
+      // la comprobación geométrica, que solo decide qué posiciones mostrar.
+      const hasMatchingTile = myHand.some((domino) => getMatchingSides(domino).length > 0);
+      const canPass = isMyTurn && !hasMatchingTile;
+      passButton.disabled = !canPass;
+      passButton.classList.toggle('available', canPass);
+      passButton.setAttribute('aria-label', canPass ? 'Pasar turno, no tienes una ficha que coincida' : 'Pasar turno no disponible');
+    }
+
+    function renderTurnBanner() {
+      const banner = document.getElementById('turnBanner');
+      if (state.phase !== 'playing') {
+        banner.style.display = 'none';
+        return;
+      }
+
+      if (state.roundTransition) {
+        banner.textContent = state.roundMessage || 'Preparando la siguiente ronda';
+        banner.style.display = 'block';
+        return;
+      }
+
+      const currentPlayer = (state.players || []).find((player) => player.id === state.currentTurn);
+      const isMyTurn = state.currentTurn === state.myPlayerId;
+      banner.textContent = isMyTurn ? '¡Tu turno!' : `Turno de ${currentPlayer?.name || 'jugador'}`;
+      banner.style.display = 'block';
+    }
+
+    function setLiveHistoryOpen(isOpen) {
+      const panel = document.getElementById('liveHistoryPanel');
+      const toggle = document.getElementById('historyToggle');
+      if (!panel || !toggle) return;
+      panel.classList.toggle('open', isOpen);
+      panel.setAttribute('aria-hidden', String(!isOpen));
+      toggle.setAttribute('aria-expanded', String(isOpen));
+    }
+
+    function describeHistorySide(side) {
+      if (side === 'left') return 'extremo izquierdo';
+      if (side === 'right') return 'extremo derecho';
+      if (side === 'inicio') return 'inicio';
+      if (side && side.startsWith('branch:')) {
+        const arm = getArmForSide(side, state.board || []);
+        return arm === 'left' ? 'extremo izquierdo' : 'extremo derecho';
+      }
+      return side || 'extremo desconocido';
+    }
+
+    function renderLiveHistory() {
+      const box = document.getElementById('livePlayHistory');
+      const toggle = document.getElementById('historyToggle');
+      if (!box || !toggle) return;
+
+      const history = state.history || [];
+      const playCount = history.filter((entry) => entry.type === 'play').length;
+      toggle.textContent = 'Jugadas (' + playCount + ')';
+
+      const lines = history.map((entry) => {
+        if (entry.type === 'opening') return 'R' + entry.round + ' · ' + entry.player + ' abre la ronda.';
+        if (entry.type === 'pass') return 'R' + entry.round + ' · ' + entry.player + ' pasó.';
+        if (entry.type === 'round') return 'R' + entry.round + ' · ' + entry.reason;
+        if (entry.type !== 'play') return '';
+        const placement = entry.side === 'inicio'
+          ? 'inició la partida'
+          : 'jugó en ' + describeHistorySide(entry.side) + (entry.matched !== null && entry.matched !== undefined ? ', conectando por el ' + entry.matched : '');
+        const orientation = entry.orientation ? ' · ' + entry.orientation : '';
+        return 'R' + entry.round + ' · ' + entry.player + ' puso ' + entry.domino + ' · ' + placement + orientation;
+      }).filter(Boolean);
+
+      const players = state.players || [];
+      const currentPlayer = players.find((player) => player.id === state.currentTurn);
+      const myPlayer = players.find((player) => player.id === state.myPlayerId);
+      const myTurn = state.currentTurn === state.myPlayerId;
+      const ends = state.openEnds || [];
+      const seenEndArms = new Set();
+      const uniqueEnds = ends.filter((end) => {
+        const arm = getArmForSide(end.side, state.board || []);
+        if (seenEndArms.has(arm)) return false;
+        seenEndArms.add(arm);
+        return true;
+      });
+      const endSummary = uniqueEnds.length
+        ? uniqueEnds.map((end) => describeHistorySide(end.side) + ' (' + end.value + ')').join('; ')
+        : 'ninguno';
+      const handTiles = (state.myHand || []).map((tile, index) => {
+        const matches = getMatchingSides(tile);
+        const sides = getValidSides(tile);
+        const isDouble = Number(tile.left) === Number(tile.right);
+        const name = (index + 1) + ': ' + tile.left + '-' + tile.right + (isDouble ? ' (doble)' : '');
+        const result = sides.length
+          ? sides.map(describeHistorySide).join(' / ')
+          : matches.length ? 'coincide, pero la posición se superpone' : 'sin coincidencia con los extremos';
+        return { sides, status: name + ' → ' + result };
+      });      const possibleTiles = handTiles.filter((tile) => tile.sides.length > 0).map((tile) => tile.status);
+      if (myTurn && state.phase === 'playing' && !possibleTiles.length) {
+        if (lastHistoryAutoOpenTurn !== state.currentTurn) {
+          lastHistoryAutoOpenTurn = state.currentTurn;
+          setLiveHistoryOpen(true);
+        }
+      } else if (!myTurn) {
+        lastHistoryAutoOpenTurn = null;
+      }
+
+      lines.push('');
+      lines.push('ESTADO ACTUAL');
+      lines.push('Fase: ' + (state.phase || 'desconocida') + (state.roundTransition ? ' · ' + (state.roundMessage || 'preparando ronda') : ''));
+      lines.push('Turno: ' + (currentPlayer?.name || 'sin asignar') + (myTurn ? ' (te toca)' : ' (espera tu turno)'));
+      lines.push('Extremos abiertos: ' + endSummary);
+      lines.push('Tu mano: ' + (handTiles.length ? handTiles.map((tile) => tile.status).join('; ') : 'vacía.'));
+      if (myPlayer && typeof myPlayer.canPlay === 'boolean') {
+        lines.push('Servidor: ' + (myPlayer.canPlay ? 'detecta al menos una jugada posible.' : 'no detecta fichas jugables.'));
+        if (myPlayer.canPlay !== Boolean(possibleTiles.length)) {
+          lines.push(myPlayer.canPlay
+            ? 'AVISO: el servidor ve coincidencias, pero el navegador descarta las posiciones que se superponen.'
+            : 'AVISO: el navegador ve una coincidencia que el servidor no detectó.');
+        }
+      }
+      if (myTurn && state.phase === 'playing') {
+        lines.push(possibleTiles.length
+          ? 'Fichas jugables según el navegador: ' + possibleTiles.join('; ')
+          : 'No hay una jugada sin superposición para estas fichas y extremos.');
+      } else if (state.phase === 'playing') {
+        lines.push('Tus fichas se desactivan hasta que llegue tu turno.');
+      }
+      if (lastMoveError) lines.push('ÚLTIMO ERROR: ' + lastMoveError);
+      if (!lines.length || !history.length) lines.unshift('Aún no hay jugadas registradas.');
+
+      box.value = lines.join(String.fromCharCode(10));
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function deriveOpenEndsFromBoard(board) {
+      const ends = [];
+      if (!board.length) return ends;
+      const left = board[0];
+      const right = board[board.length - 1];
+      if (left.left !== left.right || left.opening) ends.push({ side: 'left', value: left.left });
+      if (right.left !== right.right || right.opening) ends.push({ side: 'right', value: right.right });
+      const visit = (tiles) => tiles.forEach((tile) => {
+        if (tile.left !== tile.right || tile.opening) return;
+        const branches = tile.branches || { top: [], bottom: [] };
+        const topPath = branches.top || [];
+        const bottomPath = branches.bottom || [];
+        const activeDirection = topPath.length ? 'top' : bottomPath.length ? 'bottom' : null;
+        const directions = activeDirection ? [activeDirection] : ['top', 'bottom'];
+        directions.forEach((direction) => {
+          const path = branches[direction] || [];
+          const last = path[path.length - 1];
+          if (!last || last.left !== last.right) ends.push({ side: `branch:${tile.id}:${direction}`, value: last ? last.right : tile.left });
+          visit(path);
+        });
+      });
+      visit(board);
+      return ends;
+    }
+
+    function findBoardTileById(tiles, id) {
+      for (const tile of tiles) {
+        if (tile.id === id) return tile;
+        for (const path of Object.values(tile.branches || {})) {
+          const found = findBoardTileById(path, id);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    function getNextBoardTileId(tiles) {
+      return tiles.reduce((highest, tile) => Math.max(highest, tile.id || 0, getNextBoardTileId(Object.values(tile.branches || {}).flat())), 0) + 1;
+    }
+
+    function createPlacementCandidate(domino, end, orientationOverride) {
+      const board = JSON.parse(JSON.stringify(state.board || []));
+      const matchingValue = Number(end.value);
+      const otherValue = Number(domino.left) === matchingValue ? Number(domino.right) : Number(domino.left);
+      const left = end.side === 'left' ? otherValue : matchingValue;
+      const right = end.side === 'left' ? matchingValue : otherValue;
+      const isBranch = end.side.startsWith('branch:');
+      const orientation = orientationOverride || getPlacementOrientationForBoard(domino, end.side, state.board || []);
+      const id = getNextBoardTileId(board);
+      const placed = { id, left, right, orientation, branches: { top: [], bottom: [] } };
+
+      if (end.side === 'left') board.unshift(placed);
+      else if (end.side === 'right') board.push(placed);
+      else if (isBranch) {
+        const [, parentId, direction] = end.side.split(':');
+        const parent = findBoardTileById(board, Number(parentId));
+        if (!parent || !['top', 'bottom'].includes(direction)) return null;
+        parent.branches ||= { top: [], bottom: [] };
+        parent.branches[direction].push(placed);
+      } else return null;
+
+      return { board, id };
+    }
+
+    function canPlaceWithoutOverlap() {
+      // El diseño serpenteante en 2D garantiza separación sin superposición en
+      // ambos extremos de la cadena para cualquier jugada válida.
+      return true;
+    }
+
+    function sendBoardLayoutReport() {
+      if (!socket || socket.readyState !== WebSocket.OPEN || state.phase !== 'playing' || !(state.board || []).length) return;
+      const endpoints = Array.isArray(state.openEnds) ? state.openEnds : deriveOpenEndsFromBoard(state.board || []);
+      const safeSet = new Set();
+      endpoints.forEach((end) => {
+        safeSet.add(`${end.side}|horizontal`);
+        safeSet.add(`${end.side}|vertical`);
+      });
+      const safePlacements = Array.from(safeSet);
+      const boardSignature = JSON.stringify(state.board);
+      const reportKey = JSON.stringify({ boardSignature, safePlacements });
+      if (reportKey === lastLayoutReportKey) return;
+      lastLayoutReportKey = reportKey;
+      socket.send(JSON.stringify({ type: 'BOARD_LAYOUT_REPORT', boardSignature, safePlacements }));
+    }
+
+    function getMatchingSides(domino) {
+      const board = state.board || [];
+      if (!board.length) return ['right'];
+      const ends = Array.isArray(state.openEnds) ? state.openEnds : deriveOpenEndsFromBoard(board);
+      const matches = (left, right) => Number.isFinite(Number(left)) && Number.isFinite(Number(right)) && Number(left) === Number(right);
+      return ends.filter((end) => matches(domino.left, end.value) || matches(domino.right, end.value)).map((end) => end.side);
+    }
+
+    function getOpenEndValue(side) {
+      const board = state.board || [];
+      const ends = Array.isArray(state.openEnds) ? state.openEnds : deriveOpenEndsFromBoard(board);
+      return ends.find((end) => end.side === side)?.value;
+    }
+
+    function getValidPlacements(domino) {
+      const board = state.board || [];
+      if (!board.length) {
+        return [{
+          side: 'right',
+          arm: 'right',
+          value: Number(domino.right),
+          orientation: getPlacementOrientationForBoard(domino, 'right'),
+          safe: true
+        }];
+      }
+      const seenArms = new Set();
+      const placements = [];
+      getMatchingSides(domino).forEach((side) => {
+        const arm = getArmForSide(side, board);
+        if (seenArms.has(arm)) return;
+        seenArms.add(arm);
+        const orientation = getPlacementOrientationForBoard(domino, side);
+        placements.push({
+          side,
+          arm,
+          value: getOpenEndValue(side),
+          orientation,
+          safe: true
+        });
+      });
+      placements.sort((a, b) => (a.arm === 'left' ? 0 : 1) - (b.arm === 'left' ? 0 : 1));
+      return placements;
+    }
+
+    function getValidSides(domino) {
+      return getValidPlacements(domino).map((placement) => placement.side);
+    }
+
+    function selectTile(index) {
+      if (state.currentTurn !== state.myPlayerId || state.phase !== 'playing') return;
+      const domino = state.myHand[index];
+      const placements = domino ? getValidPlacements(domino) : [];
+      if (!placements.length) return;
+      if (placements.length === 1) {
+        document.querySelectorAll('.tile').forEach((tile) => tile.classList.remove('selected'));
+        playTile(index, placements[0].side, placements[0].orientation);
+        return;
+      }
+      selectedTileIndex = index;
+      document.querySelectorAll('.tile').forEach((tile, tileIndex) => tile.classList.toggle('selected', tileIndex === index));
+      renderPlacementOptions(index);
+      renderBoard();
+    }
+
+    function renderPlacementOptions(index) {
+      const domino = state.myHand[index];
+      const placements = domino ? getValidPlacements(domino) : [];
+      const options = document.getElementById('placementOptions');
+      options.innerHTML = '';
+      const prompt = document.createElement('span');
+      prompt.className = 'placement-prompt';
+      const left = Number(domino.left);
+      const right = Number(domino.right);
+      const tileLabel = `${left}-${right}`;
+      prompt.textContent = `Ficha ${tileLabel}: elige dónde jugar`;
+      options.appendChild(prompt);
+      placements.forEach(({ side, arm, value, orientation }) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        const sideLabel = !state.board.length
+          ? `Abrir con ${tileLabel}`
+          : arm === 'left' ? 'por el extremo izquierdo' : 'por el extremo derecho';
+        button.textContent = !state.board.length
+          ? sideLabel
+          : `Jugar por ${value} (${sideLabel})`;
+        button.addEventListener('click', () => playTile(index, side, orientation));
+        options.appendChild(button);
+      });
+      options.classList.add('show');
+    }
+    function clearPlacementOptions() {
+      const hadSelection = selectedTileIndex !== null;
+      selectedTileIndex = null;
+      const options = document.getElementById('placementOptions');
+      if (options) {
+        options.classList.remove('show');
+        options.innerHTML = '';
+      }
+      if (hadSelection) renderBoard();
+    }
+
+    function renderContinueState() {
+      const button = document.getElementById('continueButton');
+      const status = document.getElementById('continueStatus');
+      if (!button || state.phase !== 'ended') return;
+      const count = state.continueCount || 0;
+      const needed = state.continueNeeded || 1;
+      button.disabled = Boolean(state.continueVoted);
+      button.textContent = state.continueVoted ? 'Esperando al equipo' : 'Continuar';
+      status.textContent = state.continueVoted
+        ? `Esperando confirmación · ${count}/${needed}`
+        : count > 0 ? `${count}/${needed} jugadores listos` : 'Revisa el resultado antes de continuar';
+    }
+
+    function requestLandscape() {
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    }
+
+    function sendPlayerActivity() {
+      if (state.phase !== 'playing' || !socket || socket.readyState !== WebSocket.OPEN) return;
+      const now = Date.now();
+      if (now - lastActivitySentAt < 2500) return;
+      lastActivitySentAt = now;
+      socket.send(JSON.stringify({ type: 'PLAYER_ACTIVITY' }));
+    }
+
+    function beginTileDrag(event, index, button) {
+      if (event.button !== undefined && event.button !== 0) return;
+      if (state.currentTurn !== state.myPlayerId || button.disabled) return;
+      activeDrag = { index, button, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
+    }
+
+    function playTile(index, side, orientation = null) {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      if (state.phase !== 'playing') return;
+      if (state.currentTurn !== state.myPlayerId) return;
+      const placement = getValidPlacements(state.myHand[index] || {}).find((option) => option.safe && option.side === side && (!orientation || option.orientation === orientation));
+      if (!placement) return;
+
+      socket.send(JSON.stringify({
+        type: 'PLAY_DOMINO',
+        playerId: state.myPlayerId,
+        index,
+        side,
+        orientation: placement.orientation
+      }));
+      clearPlacementOptions();
+      playSoftSound('tile');
+    }
+    function joinGame() {
+      const nameInput = document.getElementById('playerNameInput');
+      const name = nameInput.value.trim();
+
+      if (!name) {
+        document.getElementById('nameError').textContent = 'Escribe un nombre para continuar.';
+        return;
+      }
+
+      document.getElementById('nameError').textContent = '';
+      localStorage.setItem('domino-player-name', name);
+
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        return;
+      }
+
+      socket.send(JSON.stringify({
+        type: 'JOIN_GAME',
+        playerId: currentPlayerId,
+        name
+      }));
+    }
+
+    function addChatMessage(sender, text) {
+      const chat = document.getElementById('chatMessages');
+      const msg = document.createElement('div');
+      msg.className = 'chat-message';
+      const senderLabel = document.createElement('strong');
+      senderLabel.textContent = sender;
+      msg.append(senderLabel, document.createTextNode(text));
+      chat.appendChild(msg);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[character]);
+    }
+
+    function showMessageToast(message) {
+      const toast = document.getElementById('messageToast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(chatToastTimer);
+      chatToastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    function playSoftSound(kind) {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioContext ||= new AudioContextClass();
+        if (audioContext.state === 'suspended') audioContext.resume();
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        const now = audioContext.currentTime;
+        oscillator.type = 'sine';
+        oscillator.frequency.value = kind === 'chat' ? 620 : 420;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.035, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(now);
+        oscillator.stop(now + 0.13);
+      } catch (error) {
+      }
+    }
+
+    function toggleChat(open) {
+      const chat = document.getElementById('chatBox');
+      const toggle = document.getElementById('chatToggle');
+      chat.classList.toggle('open', open);
+      chat.setAttribute('aria-hidden', String(!open));
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) document.getElementById('chatInput').focus();
+    }
+
+    function sendChatMessage() {
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text || !socket || socket.readyState !== WebSocket.OPEN) return;
+
+      socket.send(JSON.stringify({
+        type: 'CHAT_MESSAGE',
+        playerId: currentPlayerId,
+        text
+      }));
+
+      addChatMessage('Tú', text);
+      showMessageToast('Tu mensaje: ' + text);
+      playSoftSound('chat');
+      input.value = '';
+    }
+
+    function showGameResult(data) {
+      const winner = data.players.find((player) => player.id === data.winnerId) || data.players[0];
+      const summary = document.getElementById('scoreSummary');
+      const modal = document.getElementById('gameOverModal');
+      const winnerText = document.getElementById('winnerText');
+      const history = document.getElementById('playHistory');
+      const teamSummary = document.getElementById('teamResultSummary');
+      const continueButton = document.getElementById('continueButton');
+
+      winnerText.textContent = winner ? `🏆 ${winner.name}` : '🏆 Empate';
+      if (data.winnerTeam) {
+        winnerText.textContent = `${data.winnerTeam === 'rojo' ? 'Equipo 1' : 'Equipo 2'} gana el partido`;
+      }
+      const teamScores = data.teamScores || { rojo: 0, azul: 0 };
+      teamSummary.innerHTML = `
+        <div class="summary-row"><span>Equipo 1 · Jugadores 1 y 3</span><strong>${teamScores.rojo || 0} puntos</strong></div>
+        <div class="summary-row"><span>Equipo 2 · Jugadores 2 y 4</span><strong>${teamScores.azul || 0} puntos</strong></div>
+      `;
+      continueButton.disabled = false;
+      continueButton.textContent = 'Continuar';
+      document.getElementById('continueStatus').textContent = '';
+      summary.innerHTML = data.players.map((player) => `
+        <div class="summary-row">
+          <span>${escapeHTML(player.name)}</span>
+          <span>${player.score}</span>
+        </div>
+      `).join('');
+      history.innerHTML = '';
+      (data.history || []).forEach((entry) => {
+        const item = document.createElement('li');
+        if (entry.type === 'round') {
+          item.textContent = `Ronda ${entry.round}: ${entry.reason} · ${entry.pointsAwarded} puntos al equipo contrario`;
+        } else if (entry.type === 'opening') {
+          item.textContent = `R${entry.round} · ${entry.player} abre la ronda`;
+        } else {
+          const action = entry.type === 'pass'
+            ? `${entry.player} pasó el turno`
+            : `${entry.player} jugó ${entry.domino}${entry.side === 'inicio' ? ' para iniciar' : ` a la ${entry.side === 'left' ? 'izquierda' : 'derecha'}`}${entry.orientation === 'vertical' ? ' en vertical' : ''}`;
+          item.textContent = `R${entry.round} · ${action}`;
+        }
+        history.appendChild(item);
+      });
+
+      modal.classList.add('show');
+    }
+
+    function showToast(message, isError = false) {
+      const existing = document.getElementById('toast');
+      if (existing) existing.remove();
+
+      const toast = document.createElement('div');
+      toast.id = 'toast';
+      toast.style.position = 'fixed';
+      toast.style.top = '110px';
+      toast.style.left = '50%';
+      toast.style.transform = 'translateX(-50%)';
+      toast.style.background = isError ? '#d94d4d' : '#3ba66d';
+      toast.style.color = '#fff';
+      toast.style.padding = '10px 16px';
+      toast.style.borderRadius = '999px';
+      toast.style.fontWeight = '700';
+      toast.style.zIndex = '200';
+      toast.style.boxShadow = '0 12px 28px rgba(0,0,0,0.2)';
+      toast.textContent = message;
+      document.body.appendChild(toast);
+
+      setTimeout(() => toast.remove(), 2000);
+    }
+
+    document.addEventListener('pointermove', (event) => {
+      if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+      const deltaX = event.clientX - activeDrag.startX;
+      const deltaY = event.clientY - activeDrag.startY;
+      if (event.pointerType === 'touch' && Math.abs(deltaY) > 8 && Math.abs(deltaY) >= Math.abs(deltaX)) {
+        activeDrag.button.classList.remove('dragging');
+        activeDrag.button.style.removeProperty('--drag-x');
+        activeDrag.button.style.removeProperty('--drag-y');
+        activeDrag = null;
+        document.querySelectorAll('.drop-zone').forEach((zone) => zone.classList.remove('ready', 'hover'));
+        return;
+      }
+      const distance = Math.hypot(deltaX, deltaY);
+      if (distance > 8) {
+        activeDrag.moved = true;
+        activeDrag.button.classList.add('dragging');
+        activeDrag.button.style.setProperty('--drag-x', `${event.clientX}px`);
+        activeDrag.button.style.setProperty('--drag-y', `${event.clientY}px`);
+      }
+      if (!activeDrag.moved) return;
+
+      const validPlacements = getValidPlacements(state.myHand[activeDrag.index] || {});
+      const validArms = validPlacements.map((p) => p.arm);
+      document.querySelectorAll('.drop-zone').forEach((zone) => {
+        zone.classList.toggle('ready', validArms.includes(zone.dataset.side));
+        zone.classList.remove('hover');
+      });
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.drop-zone');
+      if (target && validArms.includes(target.dataset.side)) target.classList.add('hover');
+      event.preventDefault();
+    });
+
+    document.addEventListener('pointercancel', (event) => {
+      if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+      activeDrag.button.classList.remove('dragging');
+      activeDrag.button.style.removeProperty('--drag-x');
+      activeDrag.button.style.removeProperty('--drag-y');
+      activeDrag = null;
+      document.querySelectorAll('.drop-zone').forEach((zone) => zone.classList.remove('ready', 'hover'));
+    });
+
+    document.addEventListener('pointerup', (event) => {
+      if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+      const drag = activeDrag;
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.drop-zone');
+      activeDrag = null;
+      drag.button.classList.remove('dragging');
+      drag.button.style.removeProperty('--drag-x');
+      drag.button.style.removeProperty('--drag-y');
+      document.querySelectorAll('.drop-zone').forEach((zone) => zone.classList.remove('ready', 'hover'));
+      if (!drag.moved) return;
+
+      suppressTileClickUntil = Date.now() + 350;
+      const arm = target?.dataset.side;
+      const match = arm
+        ? getValidPlacements(state.myHand[drag.index] || {}).find((p) => p.arm === arm)
+        : null;
+      if (match) playTile(drag.index, match.side, match.orientation);
+      else selectTile(drag.index);
+    });
+
+    document.getElementById('chatToggle').addEventListener('click', () => toggleChat(true));
+    document.getElementById('chatClose').addEventListener('click', () => toggleChat(false));
+    document.getElementById('joinButton').addEventListener('click', joinGame);
+    document.getElementById('chatSendBtn').addEventListener('click', sendChatMessage);
+    document.getElementById('chatInput').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') sendChatMessage();
+    });
+    document.getElementById('continueButton').addEventListener('click', () => {
+      if (!socket || socket.readyState !== WebSocket.OPEN || state.phase !== 'ended') return;
+      const button = document.getElementById('continueButton');
+      button.disabled = true;
+      document.getElementById('continueStatus').textContent = 'Enviando confirmación…';
+      socket.send(JSON.stringify({ type: 'CONTINUE_GAME' }));
+    });
+    document.getElementById('exitButton').addEventListener('click', () => {
+      if (!socket || socket.readyState !== WebSocket.OPEN || state.phase !== 'playing') return;
+      if (!window.confirm('¿Salir de la partida? Un bot jugará desde tu puesto.')) return;
+      document.getElementById('exitButton').disabled = true;
+      socket.send(JSON.stringify({ type: 'LEAVE_GAME' }));
+    });
+    document.getElementById('orientationButton').addEventListener('click', requestLandscape);
+    document.addEventListener('pointerdown', sendPlayerActivity, { passive: true });
+    document.addEventListener('keydown', sendPlayerActivity);
+    document.getElementById('passButton').addEventListener('click', () => {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      if ((state.myHand || []).some((domino) => getMatchingSides(domino).length > 0)) return;
+      socket.send(JSON.stringify({
+        type: 'PASS_TURN',
+        playerId: currentPlayerId
+      }));
+    });
+
+    document.getElementById('playerNameInput').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') joinGame();
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      connectWebSocket();
+      renderAll();
+    });
+  </script>
+</body>
+</html>

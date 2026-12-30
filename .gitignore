@@ -1,0 +1,10 @@
+node_modules/
+server/node_modules/
+*.zip
+*.rar
+*.log
+.domino.pid
+.domino.port
+.env
+.DS_Store
+Thumbs.db

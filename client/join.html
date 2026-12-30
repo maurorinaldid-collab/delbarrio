@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#103b2d" />
+  <title>DOMINO DEL BARRIO | Sala</title>
+  <style>
+    :root { color-scheme: dark; --page:#09271f; --line:rgba(255,255,255,.14); --ink:#f4f3e9; --muted:#b8c9bf; --gold:#f4c45e; --red:#ed7771; --blue:#70bce7; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% -30%,#27664b 0,var(--page) 63%); color:var(--ink); font:16px/1.45 "Segoe UI",Tahoma,sans-serif; }
+    button,input { font:inherit; }
+    .page { width:min(820px,100%); margin:0 auto; padding:28px 20px 40px; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:16px; padding-bottom:18px; border-bottom:1px solid var(--line); }
+    .brand { margin:0; font-size:1.2rem; font-weight:900; }
+    .brand span { color:var(--gold); }
+    .connection { display:inline-flex; align-items:center; gap:8px; color:var(--muted); font-size:.84rem; }
+    .connection::before { content:""; width:9px; height:9px; border-radius:50%; background:#d69e5b; }
+    .connection.online::before { background:#6fdda0; }
+    .intro { padding:34px 0 22px; }
+    .eyebrow { color:var(--gold); font-size:.76rem; font-weight:800; text-transform:uppercase; }
+    h1 { margin:8px 0 6px; font-size:clamp(2rem,8vw,3.2rem); line-height:1.02; }
+    .intro p { margin:0; color:var(--muted); }
+    .section { padding:20px 0; border-top:1px solid var(--line); }
+    .section-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:13px; }
+    .section h2 { margin:0; font-size:1rem; }
+    .section-head span { color:var(--muted); font-size:.82rem; }
+    .name-input { width:100%; height:50px; border:1px solid var(--line); border-radius:10px; background:rgba(0,0,0,.2); color:var(--ink); padding:0 14px; outline:none; }
+    .name-input:focus { border-color:var(--gold); box-shadow:0 0 0 3px rgba(244,196,94,.13); }
+    .teams { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .team-choice { min-height:82px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.035); color:var(--ink); padding:13px 14px; text-align:left; cursor:pointer; transition:background .18s ease,border-color .18s ease,transform .18s ease; }
+    .team-choice:hover:not(:disabled) { transform:translateY(-2px); }
+    .team-choice strong { display:block; font-size:1rem; }
+    .team-choice small { display:block; margin-top:5px; color:var(--muted); }
+    .team-choice.red.selected { border-color:var(--red); background:rgba(237,119,113,.13); }
+    .team-choice.blue.selected { border-color:var(--blue); background:rgba(112,188,231,.13); }
+    .team-choice:disabled { opacity:.42; cursor:not-allowed; }
+    .seats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .seat { min-height:52px; display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; color:var(--muted); background:rgba(0,0,0,.11); }
+    .seat.filled { color:var(--ink); }
+    .seat-dot { width:9px; height:9px; flex:none; border-radius:50%; background:#667e72; }
+    .seat.red .seat-dot { background:var(--red); }
+    .seat.blue .seat-dot { background:var(--blue); }
+    .seat-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .seat-team { margin-left:auto; color:var(--muted); font-size:.72rem; white-space:nowrap; }
+    .notice { min-height:24px; margin:10px 0 0; color:#ffb2a9; font-size:.88rem; }
+    .enter { width:100%; min-height:52px; border:0; border-radius:10px; background:var(--gold); color:#211b10; font-weight:900; cursor:pointer; }
+    .enter:disabled { opacity:.42; cursor:not-allowed; }
+    .bot-test { width:100%; min-height:48px; margin-top:10px; border:1px solid rgba(244,196,94,.45); border-radius:10px; background:rgba(244,196,94,.09); color:var(--gold); font-weight:800; letter-spacing:.04em; cursor:pointer; }
+    .bot-test:disabled { opacity:.42; cursor:not-allowed; }
+    .footnote { margin:11px 0 0; color:var(--muted); font-size:.78rem; text-align:center; }
+    @media (max-width:520px) { .page{padding:17px 14px 28px}.intro{padding:28px 0 20px}.teams{gap:8px}.team-choice{padding:11px}.seats{gap:7px}.seat{min-height:48px;padding:9px;gap:7px}.seat-team{display:none} }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition-duration:.01ms!important; } }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <p class="brand">DOMINO <span>DEL BARRIO</span></p>
+      <span id="connection" class="connection">Conectando</span>
+    </header>
+    <section class="intro">
+      <span class="eyebrow">Sala única · cuatro puestos</span>
+      <h1>Entra a la mesa</h1>
+      <p>Elige tu equipo y ocupa un puesto disponible.</p>
+    </section>
+    <section class="section">
+      <div class="section-head"><h2>Tu nombre</h2><span>Máximo 15 caracteres</span></div>
+      <input id="playerName" class="name-input" maxlength="15" autocomplete="nickname" placeholder="Escribe tu nombre" />
+    </section>
+    <section class="section">
+      <div class="section-head"><h2>Elige equipo</h2><span id="teamAvailability">2 jugadores por equipo</span></div>
+      <div class="teams" role="group" aria-label="Seleccionar equipo">
+        <button id="teamRed" class="team-choice red selected" type="button" data-team="rojo" aria-pressed="true"><strong>Equipo 1</strong><small>Jugadores 1 y 3 · <span id="redCount">0/2</span></small></button>
+        <button id="teamBlue" class="team-choice blue" type="button" data-team="azul" aria-pressed="false"><strong>Equipo 2</strong><small>Jugadores 2 y 4 · <span id="blueCount">0/2</span></small></button>
+      </div>
+      <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    </section>
+    <section class="section">
+      <div class="section-head"><h2>Puestos de la sala</h2><span id="roomCount">0/4 conectados</span></div>
+      <div id="seats" class="seats"></div>
+    </section>
+    <section class="section">
+      <button id="enterButton" class="enter" type="button" disabled>Entrar a la partida</button>
+      <button id="botTestButton" class="bot-test" type="button" disabled>TEST CON BOTS</button>
+      <p class="footnote">La partida normal comienza cuando se ocupen los cuatro puestos. El modo de prueba ocupa la sala solo para ti.</p>
+    </section>
+  </main>
+  <script>
+    const socketUrl = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
+    const playerId = localStorage.getItem('domino-player-id') || `player-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+    const nameInput = document.getElementById('playerName');
+    const enterButton = document.getElementById('enterButton');
+    const botTestButton = document.getElementById('botTestButton');
+    const notice = document.getElementById('notice');
+    const connection = document.getElementById('connection');
+    const savedTeam = localStorage.getItem('domino-player-team');
+    let selectedTeam = savedTeam || 'rojo';
+    let hasChosenTeam = Boolean(savedTeam);
+    let players = [];
+    let maxPlayers = 4;
+    let roomPhase = 'waiting';
+    let gameMode = 'regular';
+    let socket;
+    let joining = false;
+    let serverNotice = '';
+
+    localStorage.setItem('domino-player-id', playerId);
+    nameInput.value = localStorage.getItem('domino-player-name') || '';
+
+    function renderSeats() {
+      const redPlayers = players.filter((player) => player.team === 'rojo');
+      const bluePlayers = players.filter((player) => player.team === 'azul');
+      const ownPlayer = players.find((player) => player.id === playerId);
+      if (ownPlayer && !hasChosenTeam) selectedTeam = ownPlayer.team;
+      document.getElementById('redCount').textContent = `${redPlayers.length}/2`;
+      document.getElementById('blueCount').textContent = `${bluePlayers.length}/2`;
+      document.getElementById('roomCount').textContent = `${players.length}/${maxPlayers} puestos ocupados`;
+      document.getElementById('teamRed').disabled = redPlayers.length >= 2 && ownPlayer?.team !== 'rojo';
+      document.getElementById('teamBlue').disabled = bluePlayers.length >= 2 && ownPlayer?.team !== 'azul';
+      document.getElementById('teamRed').classList.toggle('selected', selectedTeam === 'rojo');
+      document.getElementById('teamBlue').classList.toggle('selected', selectedTeam === 'azul');
+      document.getElementById('teamRed').setAttribute('aria-pressed', String(selectedTeam === 'rojo'));
+      document.getElementById('teamBlue').setAttribute('aria-pressed', String(selectedTeam === 'azul'));
+
+      const occupied = [...players].sort((a, b) => (a.team === 'rojo' ? 0 : 1) - (b.team === 'rojo' ? 0 : 1));
+      const seats = Array.from({ length: maxPlayers }, (_, index) => {
+        const player = occupied[index];
+        const element = document.createElement('div');
+        element.className = `seat${player ? ` filled ${player.team === 'rojo' ? 'red' : 'blue'}` : ''}`;
+        const dot = document.createElement('span');
+        dot.className = 'seat-dot';
+        const label = document.createElement('span');
+        label.className = 'seat-name';
+        label.textContent = player ? `${player.name}${player.isBot ? ' · Bot' : player.autoPlay ? ' · Bot temporal' : player.connected === false ? ' · Reconectando' : ''}` : 'Puesto disponible';
+        element.append(dot, label);
+        if (player) {
+          const team = document.createElement('span');
+          team.className = 'seat-team';
+          team.textContent = player.team === 'rojo' ? 'Equipo 1' : 'Equipo 2';
+          element.appendChild(team);
+        }
+        return element;
+      });
+      document.getElementById('seats').replaceChildren(...seats);
+      updateEnterButton();
+    }
+
+    function updateEnterButton() {
+      const ownPlayer = players.find((player) => player.id === playerId);
+      const teamCount = players.filter((player) => player.team === selectedTeam && player.id !== playerId).length;
+      const canConnect = socket && socket.readyState === WebSocket.OPEN && !joining && Boolean(nameInput.value.trim());
+      const teamFull = teamCount >= 2 && ownPlayer?.team !== selectedTeam;
+      const roomFull = players.length >= maxPlayers && !ownPlayer;
+      const seatedWaiting = Boolean(ownPlayer && roomPhase === 'waiting' && gameMode === 'regular');
+      const botsAvailable = canStartBotMatch();
+      enterButton.textContent = seatedWaiting ? 'Ya estás en un puesto' : 'Entrar a la partida';
+      enterButton.disabled = !canConnect || seatedWaiting || teamFull || roomFull;
+      botTestButton.disabled = !canConnect || !botsAvailable;
+      if (serverNotice) notice.textContent = serverNotice;
+      else if (seatedWaiting) notice.textContent = 'Ya ocupas un puesto. Puedes esperar a los demás o iniciar TEST CON BOTS.';
+      else if (roomFull) notice.textContent = `La sala está completa (${players.length}/${maxPlayers}).`;
+      else if (teamFull) notice.textContent = `${selectedTeam === 'rojo' ? 'Equipo 1' : 'Equipo 2'} ya tiene sus dos puestos ocupados.`;
+      else if (!botsAvailable && players.length > 0) notice.textContent = 'TEST CON BOTS requiere la sala vacía o tu único puesto.';
+      else if (!botsAvailable && nameInput.value.trim()) notice.textContent = 'Primero pulsa “Entrar a la partida” para ocupar tu puesto humano; después podrás iniciar TEST CON BOTS.';
+      else notice.textContent = '';
+    }
+
+    function canStartBotMatch() {
+      const ownPlayer = players.find((player) => player.id === playerId);
+      return players.length === 1 && ownPlayer && !ownPlayer.isBot && roomPhase === 'waiting' && gameMode === 'regular';
+    }
+
+    function handleState(message) {
+      players = message.players || [];
+      maxPlayers = message.maxPlayers || 4;
+      roomPhase = message.phase || roomPhase;
+      gameMode = message.gameMode || gameMode;
+      if (joining && message.myPlayerId === playerId && roomPhase === 'waiting' && gameMode === 'regular') {
+        joining = false;
+        serverNotice = 'Ya ocupas un puesto. Puedes esperar a los demás o iniciar TEST CON BOTS.';
+      }
+      renderSeats();
+      if (joining && message.myPlayerId === playerId && message.phase === 'playing') {
+        window.location.assign('/game');
+      }
+    }
+
+    function requestLandscape() {
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    }
+
+    function connect() {
+      socket = new WebSocket(socketUrl);
+      socket.addEventListener('open', () => {
+        connection.textContent = 'Conectado';
+        connection.classList.add('online');
+        updateEnterButton();
+      });
+      socket.addEventListener('close', () => {
+        connection.textContent = 'Reconectando';
+        connection.classList.remove('online');
+        enterButton.disabled = true;
+        botTestButton.disabled = true;
+        setTimeout(connect, 1600);
+      });
+      socket.addEventListener('message', (event) => {
+        const message = JSON.parse(event.data);
+        if (message.type === 'CONNECTION_OK' || message.type === 'GAME_STATE') handleState(message);
+        if (message.type === 'ERROR') {
+          joining = false;
+          serverNotice = message.message || 'No fue posible entrar a la sala.';
+          updateEnterButton();
+        }
+      });
+    }
+
+    document.querySelectorAll('.team-choice').forEach((button) => {
+      button.addEventListener('click', () => {
+        selectedTeam = button.dataset.team;
+        hasChosenTeam = true;
+        localStorage.setItem('domino-player-team', selectedTeam);
+        serverNotice = '';
+        renderSeats();
+      });
+    });
+    nameInput.addEventListener('input', () => { serverNotice = ''; updateEnterButton(); });
+    enterButton.addEventListener('click', () => {
+      const name = nameInput.value.trim();
+      if (!name || !socket || socket.readyState !== WebSocket.OPEN) return;
+      localStorage.setItem('domino-player-name', name);
+      localStorage.setItem('domino-player-id', playerId);
+      localStorage.setItem('domino-player-team', selectedTeam);
+      requestLandscape();
+      joining = true;
+      serverNotice = '';
+      notice.textContent = '';
+      updateEnterButton();
+      socket.send(JSON.stringify({ type: 'JOIN_GAME', playerId, name, team: selectedTeam }));
+    });
+    botTestButton.addEventListener('click', () => {
+      const name = nameInput.value.trim();
+      if (!name || !socket || socket.readyState !== WebSocket.OPEN || !canStartBotMatch()) return;
+      localStorage.setItem('domino-player-name', name);
+      localStorage.setItem('domino-player-id', playerId);
+      localStorage.setItem('domino-player-team', selectedTeam);
+      requestLandscape();
+      joining = true;
+      serverNotice = '';
+      notice.textContent = '';
+      updateEnterButton();
+      socket.send(JSON.stringify({ type: 'START_BOT_MATCH', playerId, name, team: selectedTeam }));
+    });
+    connect();
+  </script>
+</body>
+</html>
