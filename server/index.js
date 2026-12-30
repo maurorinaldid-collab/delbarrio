@@ -582,47 +582,55 @@ function registerPlayerActivity(playerId) {
 }
 
 function startBotMatch(ws, message) {
-  const playerId = String(message.playerId || `player-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`).slice(0, 80);
-  const existingHost = players.length === 1 && players[0].id === playerId && !players[0].isBot;
-  if (phase !== 'waiting' || !existingHost) {
-    sendError(ws, 'Primero debes ocupar un puesto humano para iniciar TEST CON BOTS.');
+  const playerId = String(message.playerId || ws.playerId || `player-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`).slice(0, 80);
+  const requester = getPlayer(playerId);
+  const canFillWithBots = phase === 'waiting' && requester && !requester.isBot && players.length >= 1 && players.length < MAX_PLAYERS;
+  if (!canFillWithBots) {
+    sendError(ws, 'Primero debes ocupar un puesto humano para iniciar la partida con bots.');
     return;
   }
 
-  const team = message.team === 'azul' ? 'azul' : 'rojo';
-  const opposingTeam = team === 'rojo' ? 'azul' : 'rojo';
-  const botNames = shuffle(BOT_NAMES).slice(0, MAX_PLAYERS - 1);
   ws.playerId = playerId;
   botHostId = playerId;
   gameMode = 'bots';
-  const host = players[0];
-  if (host.disconnectTimer) clearTimeout(host.disconnectTimer);
-  if (host.socket && host.socket !== ws && host.socket.readyState === WebSocket.OPEN) {
-    host.socket.close(4001, 'Cambio a partida con bots');
-  }
-  host.name = (message.name || host.name || 'Jugador').trim() || 'Jugador';
-  host.team = team;
-  host.score = 0;
-  host.hand = [];
-  host.connected = true;
-  host.isBot = false;
-  host.autoPlay = false;
-  host.socket = ws;
-  host.disconnectTimer = null;
-  players = [
-    host,
-    ...botNames.map((name, index) => ({
-      id: `bot-${Date.now()}-${index}`,
-      name,
-      team: index === 1 ? team : opposingTeam,
-      score: 0,
-      hand: [],
-      connected: false,
-      isBot: true,
-      socket: null,
-      disconnectTimer: null
-    }))
-  ];
+
+  const humans = players.filter((entry) => !entry.isBot);
+  humans.forEach((entry) => {
+    if (entry.disconnectTimer) clearTimeout(entry.disconnectTimer);
+    entry.disconnectTimer = null;
+    entry.score = 0;
+    entry.hand = [];
+    entry.autoPlay = false;
+    if (entry.id === playerId) {
+      if (entry.socket && entry.socket !== ws && entry.socket.readyState === WebSocket.OPEN) {
+        entry.socket.close(4001, 'Cambio a partida con bots');
+      }
+      entry.name = (message.name || entry.name || 'Jugador').trim() || 'Jugador';
+      entry.connected = true;
+      entry.socket = ws;
+    }
+  });
+
+  const redTeam = humans.filter((entry) => entry.team === 'rojo');
+  const blueTeam = humans.filter((entry) => entry.team === 'azul');
+  const botNames = shuffle(BOT_NAMES);
+  let botIndex = 0;
+  const makeBot = (team) => ({
+    id: `bot-${Date.now()}-${botIndex}`,
+    name: botNames[botIndex++] || `Bot ${botIndex}`,
+    team,
+    score: 0,
+    hand: [],
+    connected: false,
+    isBot: true,
+    socket: null,
+    disconnectTimer: null
+  });
+
+  while (redTeam.length < MAX_TEAM_PLAYERS) redTeam.push(makeBot('rojo'));
+  while (blueTeam.length < MAX_TEAM_PLAYERS) blueTeam.push(makeBot('azul'));
+
+  players = [redTeam[0], blueTeam[0], redTeam[1], blueTeam[1]];
   startGame();
 }
 
@@ -702,8 +710,8 @@ wss.on('connection', (ws) => {
         ws.playerId = finalId;
 
         const existing = getPlayer(finalId);
-        if (gameMode === 'bots' && finalId !== botHostId) {
-          sendError(ws, 'La sala TEST CON BOTS solo admite un jugador humano.');
+        if (gameMode === 'bots' && !existing) {
+          sendError(ws, 'La partida con bots ya está en curso.');
           return;
         }
         if (!existing && players.length >= MAX_PLAYERS) {
@@ -854,9 +862,32 @@ wss.on('connection', (ws) => {
         break;
       }
 
+      case 'LEAVE_LOBBY': {
+        const targetId = String(ws.playerId || message.playerId || '');
+        const player = getPlayer(targetId);
+        if (!player || player.isBot || phase !== 'waiting') return;
+        if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
+        player.disconnectTimer = null;
+        players = players.filter((entry) => entry.id !== player.id);
+        if (ws.playerId === player.id) ws.playerId = null;
+        ws.send(JSON.stringify({ type: 'LEAVE_LOBBY_ACK' }));
+        broadcastState();
+        break;
+      }
+
       case 'LEAVE_GAME': {
         const player = getPlayer(ws.playerId);
-        if (!player || player.isBot || phase !== 'playing') return;
+        if (!player || player.isBot) return;
+        if (phase === 'waiting') {
+          if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
+          player.disconnectTimer = null;
+          players = players.filter((entry) => entry.id !== player.id);
+          ws.playerId = null;
+          ws.send(JSON.stringify({ type: 'LEAVE_LOBBY_ACK' }));
+          broadcastState();
+          return;
+        }
+        if (phase !== 'playing') return;
         if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
         player.disconnectTimer = null;
         player.connected = false;
@@ -929,7 +960,7 @@ wss.on('connection', (ws) => {
       if (phase === 'playing') player.isBot = true;
       else players = players.filter((entry) => entry !== player);
       broadcastState();
-    }, RECONNECT_GRACE_MS);
+    }, phase === 'waiting' ? 10 * 1000 : RECONNECT_GRACE_MS);
     player.disconnectTimer.unref?.();
     broadcastState();
   });

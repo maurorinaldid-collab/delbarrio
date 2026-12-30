@@ -48,6 +48,9 @@
     .enter:disabled { opacity:.42; cursor:not-allowed; }
     .bot-test { width:100%; min-height:48px; margin-top:10px; border:1px solid rgba(244,196,94,.45); border-radius:10px; background:rgba(244,196,94,.09); color:var(--gold); font-weight:800; letter-spacing:.04em; cursor:pointer; }
     .bot-test:disabled { opacity:.42; cursor:not-allowed; }
+    .leave-seat { width:100%; min-height:44px; margin-top:10px; border:1px solid rgba(237,119,113,.45); border-radius:10px; background:rgba(237,119,113,.1); color:#ffb2a9; font-weight:700; cursor:pointer; display:none; }
+    .leave-seat.show { display:block; }
+    .leave-seat:disabled { opacity:.42; cursor:not-allowed; }
     .footnote { margin:11px 0 0; color:var(--muted); font-size:.78rem; text-align:center; }
     @media (max-width:520px) { .page{padding:17px 14px 28px}.intro{padding:28px 0 20px}.teams{gap:8px}.team-choice{padding:11px}.seats{gap:7px}.seat{min-height:48px;padding:9px;gap:7px}.seat-team{display:none} }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition-duration:.01ms!important; } }
@@ -83,7 +86,8 @@
     <section class="section">
       <button id="enterButton" class="enter" type="button" disabled>Entrar a la partida</button>
       <button id="botTestButton" class="bot-test" type="button" disabled>TEST CON BOTS</button>
-      <p class="footnote">La partida normal comienza cuando se ocupen los cuatro puestos. El modo de prueba ocupa la sala solo para ti.</p>
+      <button id="leaveButton" class="leave-seat" type="button">Salir del puesto</button>
+      <p class="footnote">La partida comienza al llenarse los cuatro puestos, o puedes completar los puestos libres con bots.</p>
     </section>
   </main>
   <script>
@@ -92,6 +96,7 @@
     const nameInput = document.getElementById('playerName');
     const enterButton = document.getElementById('enterButton');
     const botTestButton = document.getElementById('botTestButton');
+    const leaveButton = document.getElementById('leaveButton');
     const notice = document.getElementById('notice');
     const connection = document.getElementById('connection');
     const savedTeam = localStorage.getItem('domino-player-team');
@@ -154,21 +159,26 @@
       const roomFull = players.length >= maxPlayers && !ownPlayer;
       const seatedWaiting = Boolean(ownPlayer && roomPhase === 'waiting' && gameMode === 'regular');
       const botsAvailable = canStartBotMatch();
+      const missingSeats = Math.max(0, maxPlayers - players.length);
       enterButton.textContent = seatedWaiting ? 'Ya estás en un puesto' : 'Entrar a la partida';
       enterButton.disabled = !canConnect || seatedWaiting || teamFull || roomFull;
+      botTestButton.textContent = seatedWaiting && missingSeats > 0
+        ? (players.length === 1 ? 'TEST CON BOTS (3 bots)' : `COMPLETAR CON BOTS (${missingSeats} ${missingSeats === 1 ? 'bot' : 'bots'})`)
+        : 'TEST CON BOTS';
       botTestButton.disabled = !canConnect || !botsAvailable;
+      leaveButton.classList.toggle('show', seatedWaiting);
+      leaveButton.disabled = !socket || socket.readyState !== WebSocket.OPEN || !seatedWaiting;
       if (serverNotice) notice.textContent = serverNotice;
-      else if (seatedWaiting) notice.textContent = 'Ya ocupas un puesto. Puedes esperar a los demás o iniciar TEST CON BOTS.';
+      else if (seatedWaiting) notice.textContent = `Ya ocupas un puesto (${players.length}/${maxPlayers}). Puedes esperar a los demás, completar con bots o salir del puesto.`;
       else if (roomFull) notice.textContent = `La sala está completa (${players.length}/${maxPlayers}).`;
       else if (teamFull) notice.textContent = `${selectedTeam === 'rojo' ? 'Equipo 1' : 'Equipo 2'} ya tiene sus dos puestos ocupados.`;
-      else if (!botsAvailable && players.length > 0) notice.textContent = 'TEST CON BOTS requiere la sala vacía o tu único puesto.';
-      else if (!botsAvailable && nameInput.value.trim()) notice.textContent = 'Primero pulsa “Entrar a la partida” para ocupar tu puesto humano; después podrás iniciar TEST CON BOTS.';
+      else if (!botsAvailable && nameInput.value.trim()) notice.textContent = 'Primero pulsa “Entrar a la partida” para ocupar un puesto; después podrás iniciar o completar con bots.';
       else notice.textContent = '';
     }
 
     function canStartBotMatch() {
       const ownPlayer = players.find((player) => player.id === playerId);
-      return players.length === 1 && ownPlayer && !ownPlayer.isBot && roomPhase === 'waiting' && gameMode === 'regular';
+      return players.length >= 1 && players.length < maxPlayers && Boolean(ownPlayer) && !ownPlayer.isBot && roomPhase === 'waiting' && gameMode === 'regular';
     }
 
     function handleState(message) {
@@ -176,12 +186,13 @@
       maxPlayers = message.maxPlayers || 4;
       roomPhase = message.phase || roomPhase;
       gameMode = message.gameMode || gameMode;
+      const ownPlayer = players.find((player) => player.id === playerId);
       if (joining && message.myPlayerId === playerId && roomPhase === 'waiting' && gameMode === 'regular') {
         joining = false;
-        serverNotice = 'Ya ocupas un puesto. Puedes esperar a los demás o iniciar TEST CON BOTS.';
+        serverNotice = '';
       }
       renderSeats();
-      if (joining && message.myPlayerId === playerId && message.phase === 'playing') {
+      if (ownPlayer && message.phase === 'playing') {
         window.location.assign('/game');
       }
     }
@@ -204,11 +215,17 @@
         connection.classList.remove('online');
         enterButton.disabled = true;
         botTestButton.disabled = true;
+        leaveButton.disabled = true;
         setTimeout(connect, 1600);
       });
       socket.addEventListener('message', (event) => {
         const message = JSON.parse(event.data);
         if (message.type === 'CONNECTION_OK' || message.type === 'GAME_STATE') handleState(message);
+        if (message.type === 'LEAVE_LOBBY_ACK') {
+          joining = false;
+          serverNotice = 'Saliste del puesto de espera.';
+          updateEnterButton();
+        }
         if (message.type === 'ERROR') {
           joining = false;
           serverNotice = message.message || 'No fue posible entrar a la sala.';
@@ -252,6 +269,13 @@
       notice.textContent = '';
       updateEnterButton();
       socket.send(JSON.stringify({ type: 'START_BOT_MATCH', playerId, name, team: selectedTeam }));
+    });
+    leaveButton.addEventListener('click', () => {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      joining = false;
+      serverNotice = '';
+      leaveButton.disabled = true;
+      socket.send(JSON.stringify({ type: 'LEAVE_LOBBY', playerId }));
     });
     connect();
   </script>
