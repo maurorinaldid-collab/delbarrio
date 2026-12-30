@@ -2,7 +2,10 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>DOMINO DEL BARRIO</title>
   <style>
     :root {
@@ -95,6 +98,33 @@
 
     .connection-status.connected { color: #8ce99a; }
     .connection-status.disconnected { color: #ff9c9c; }
+
+    .fullscreen-btn {
+      display: none;
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 60;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 215, 106, 0.55);
+      background: rgba(7, 19, 17, 0.88);
+      color: var(--gold);
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+    .fullscreen-btn.active {
+      border-color: rgba(255, 255, 255, 0.28);
+      color: var(--white);
+    }
+    @media (pointer: coarse), (max-width: 1024px) {
+      .fullscreen-btn { display: inline-flex; }
+    }
 
     .start-shell {
       max-width: 760px;
@@ -597,6 +627,106 @@
     @media (max-width: 768px) {
       .hand-row > .tile:not(.double), .hand-row > .tile.double { flex: none !important; width: 24px !important; min-width: 24px !important; height: 48px !important; }
     }
+
+    /* Modo pantalla completa optimizado para celulares y tabletas */
+    body.is-fullscreen {
+      overflow: hidden;
+      height: 100dvh;
+    }
+    body.is-fullscreen .app-shell {
+      height: 100dvh;
+      min-height: 100dvh;
+      padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+    }
+    body.is-fullscreen .app-header {
+      display: none;
+    }
+    body.is-fullscreen .connection-status {
+      top: max(6px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      padding: 4px 9px;
+      font-size: 0.7rem;
+    }
+    body.is-fullscreen .fullscreen-btn {
+      top: max(6px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
+      padding: 5px 10px;
+      font-size: 0.72rem;
+    }
+    body.is-fullscreen #gameScreen.active {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    body.is-fullscreen .game-wrap {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
+      min-height: 0;
+    }
+    body.is-fullscreen .game-topline {
+      min-height: 24px;
+      margin: 0 0 4px;
+      padding: 0 116px 0 98px;
+    }
+    body.is-fullscreen .team-score-bar {
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    body.is-fullscreen .team-score-card {
+      min-height: 30px;
+      padding: 4px 10px;
+      border-radius: 9px;
+    }
+    body.is-fullscreen .team-score-card strong { font-size: 0.76rem; }
+    body.is-fullscreen .team-score-card span { font-size: 0.94rem; }
+    body.is-fullscreen .score-bar {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    body.is-fullscreen .score-card {
+      min-height: 38px;
+      padding: 4px 8px;
+      border-radius: 10px;
+    }
+    body.is-fullscreen .avatar { width: 28px; height: 28px; font-size: 0.85rem; }
+    body.is-fullscreen .score-value { font-size: 1.15rem; }
+    body.is-fullscreen .table-surface {
+      flex: 1 1 auto;
+      min-height: 0;
+      margin-bottom: 6px;
+      border-radius: 18px;
+    }
+    body.is-fullscreen .table-surface::before {
+      inset: 8px;
+      border-radius: 14px;
+    }
+    body.is-fullscreen .board-area {
+      inset: 10px;
+      padding: 2px;
+    }
+    body.is-fullscreen .hand-panel {
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      border-radius: 14px;
+    }
+    body.is-fullscreen .hand-top { margin-bottom: 6px; }
+    body.is-fullscreen .hand-top h3 { font-size: 0.82rem; }
+    body.is-fullscreen .hand-row { min-height: 52px; max-height: 112px; gap: 6px; }
+    body.is-fullscreen .ghost-btn { padding: 6px 10px; font-size: 0.78rem; }
+    body.is-fullscreen .history-launch,
+    body.is-fullscreen .chat-launch {
+      bottom: max(8px, env(safe-area-inset-bottom));
+      padding: 6px 11px;
+      font-size: 0.76rem;
+    }
   </style>
 </head>
 <body>
@@ -606,6 +736,7 @@
     </header>
 
     <div id="connectionStatus" class="connection-status disconnected">⚡ Conectando...</div>
+    <button id="fullscreenButton" class="fullscreen-btn" type="button" aria-pressed="false">⛶ Pantalla completa</button>
 
     <section id="startScreen" class="screen active">
       <div class="start-shell">
@@ -1688,10 +1819,64 @@
         : count > 0 ? `${count}/${needed} jugadores listos` : 'Revisa el resultado antes de continuar';
     }
 
-    function requestLandscape() {
+    let pseudoFullscreen = false;
+
+    function isNativeFullscreen() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function syncFullscreenUI() {
+      const active = isNativeFullscreen() || pseudoFullscreen;
+      document.body.classList.toggle('is-fullscreen', active);
+      const btn = document.getElementById('fullscreenButton');
+      if (btn) {
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+        btn.textContent = active ? '✕ Salir pantalla' : '⛶ Pantalla completa';
+      }
+      renderBoard();
+      setTimeout(renderBoard, 120);
+    }
+
+    async function enterMobileFullscreen() {
+      const root = document.documentElement;
+      const req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (typeof req === 'function') {
+        try {
+          await req.call(root, { navigationUI: 'hide' });
+          pseudoFullscreen = false;
+        } catch (error) {
+          pseudoFullscreen = true;
+          window.scrollTo(0, 1);
+        }
+      } else {
+        pseudoFullscreen = true;
+        window.scrollTo(0, 1);
+      }
       if (screen.orientation && typeof screen.orientation.lock === 'function') {
         screen.orientation.lock('landscape').catch(() => {});
       }
+      syncFullscreenUI();
+    }
+
+    async function exitMobileFullscreen() {
+      pseudoFullscreen = false;
+      const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (isNativeFullscreen() && typeof exitFn === 'function') {
+        try {
+          await exitFn.call(document);
+        } catch (error) {}
+      }
+      syncFullscreenUI();
+    }
+
+    function toggleMobileFullscreen() {
+      if (isNativeFullscreen() || pseudoFullscreen) exitMobileFullscreen();
+      else enterMobileFullscreen();
+    }
+
+    function requestLandscape() {
+      enterMobileFullscreen();
     }
 
     function sendPlayerActivity() {
@@ -2022,6 +2207,15 @@
       if (event.key === 'Escape') closeAdminResetModal();
     });
     document.getElementById('orientationButton').addEventListener('click', requestLandscape);
+    document.getElementById('fullscreenButton').addEventListener('click', toggleMobileFullscreen);
+    document.addEventListener('fullscreenchange', () => {
+      if (!isNativeFullscreen()) pseudoFullscreen = false;
+      syncFullscreenUI();
+    });
+    document.addEventListener('webkitfullscreenchange', () => {
+      if (!isNativeFullscreen()) pseudoFullscreen = false;
+      syncFullscreenUI();
+    });
     document.addEventListener('pointerdown', sendPlayerActivity, { passive: true });
     document.addEventListener('keydown', sendPlayerActivity);
     document.getElementById('passButton').addEventListener('click', () => {

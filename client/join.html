@@ -2,7 +2,10 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#103b2d" />
   <title>DOMINO DEL BARRIO | Sala</title>
   <style>
@@ -17,6 +20,9 @@
     .connection { display:inline-flex; align-items:center; gap:8px; color:var(--muted); font-size:.84rem; }
     .connection::before { content:""; width:9px; height:9px; border-radius:50%; background:#d69e5b; }
     .connection.online::before { background:#6fdda0; }
+    .topbar-right { display:inline-flex; align-items:center; gap:10px; }
+    .fs-btn { display:none; padding:6px 11px; border-radius:999px; border:1px solid rgba(244,196,94,.5); background:rgba(244,196,94,.1); color:var(--gold); font-size:.78rem; font-weight:800; cursor:pointer; }
+    @media (pointer: coarse), (max-width: 1024px) { .fs-btn { display:inline-flex; align-items:center; gap:5px; } }
     .intro { padding:34px 0 22px; }
     .eyebrow { color:var(--gold); font-size:.76rem; font-weight:800; text-transform:uppercase; }
     h1 { margin:8px 0 6px; font-size:clamp(2rem,8vw,3.2rem); line-height:1.02; }
@@ -70,7 +76,10 @@
   <main class="page">
     <header class="topbar">
       <p class="brand">DOMINO <span>DEL BARRIO</span></p>
-      <span id="connection" class="connection">Conectando</span>
+      <div class="topbar-right">
+        <button id="fullscreenBtn" class="fs-btn" type="button" aria-pressed="false">⛶ Fullscreen</button>
+        <span id="connection" class="connection">Conectando</span>
+      </div>
     </header>
     <section class="intro">
       <span class="eyebrow">Sala única · cuatro puestos</span>
@@ -232,6 +241,27 @@
         screen.orientation.lock('landscape').catch(() => {});
       }
     }
+
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    function syncLobbyFullscreen() {
+      const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      fullscreenBtn.setAttribute('aria-pressed', String(active));
+      fullscreenBtn.textContent = active ? '✕ Salir' : '⛶ Fullscreen';
+    }
+    fullscreenBtn.addEventListener('click', async () => {
+      const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (active) {
+        const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+        if (typeof exitFn === 'function') try { await exitFn.call(document); } catch (e) {}
+      } else {
+        const root = document.documentElement;
+        const req = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (typeof req === 'function') try { await req.call(root, { navigationUI: 'hide' }); } catch (e) {}
+      }
+      syncLobbyFullscreen();
+    });
+    document.addEventListener('fullscreenchange', syncLobbyFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncLobbyFullscreen);
 
     function connect() {
       socket = new WebSocket(socketUrl);
