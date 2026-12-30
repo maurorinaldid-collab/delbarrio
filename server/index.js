@@ -7,6 +7,7 @@ const PORT = Number(process.env.PORT || 3001);
 const MAX_PLAYERS = 4;
 const MAX_TEAM_PLAYERS = 2;
 const RECONNECT_GRACE_MS = Number(process.env.DOMINO_RECONNECT_GRACE_MS || 60 * 1000);
+const EMPTY_ROOM_CLOSE_MS = Number(process.env.DOMINO_EMPTY_ROOM_CLOSE_MS || 15 * 1000);
 const BOT_NAMES = ['Alfred', 'Rupert', 'Geoffrey', 'Largo'];
 const TURN_IDLE_MS = Number(process.env.DOMINO_TURN_IDLE_MS || 60 * 1000);
 const ADMIN_RESET_PASSWORD = String(process.env.DOMINO_ADMIN_PASSWORD || '22468');
@@ -20,6 +21,7 @@ let playHistory = [];
 let consecutivePasses = 0;
 let botTurnTimer = null;
 let turnIdleTimer = null;
+let emptyRoomTimer = null;
 let scheduledTurnId = null;
 let roundTransitionTimer = null;
 let roundNumber = 0;
@@ -293,7 +295,59 @@ function forceResetRoom(ws, password) {
   broadcastState();
 }
 
+function cancelEmptyRoomTimer() {
+  if (emptyRoomTimer) {
+    clearTimeout(emptyRoomTimer);
+    emptyRoomTimer = null;
+  }
+}
+
+function closeMatchIfEmpty(reason = 'Partida cerrada automáticamente: no quedan jugadores conectados.') {
+  cancelEmptyRoomTimer();
+  const connectedHumans = players.filter((entry) => entry.connected && !entry.isBot).length;
+  if (connectedHumans > 0 || phase === 'waiting') return false;
+
+  players.forEach((entry) => {
+    if (entry.disconnectTimer) clearTimeout(entry.disconnectTimer);
+    entry.disconnectTimer = null;
+  });
+  resetGame();
+  players = [];
+  gameMode = 'regular';
+  botHostId = null;
+  wss.clients.forEach((client) => {
+    client.playerId = null;
+  });
+  console.log(`[Server] ${reason}`);
+  broadcastState();
+  return true;
+}
+
+function checkEmptyRoomClose(immediateIfNoHumans = false) {
+  if (phase !== 'playing' && phase !== 'ended') {
+    cancelEmptyRoomTimer();
+    return;
+  }
+  const connectedHumans = players.filter((entry) => entry.connected && !entry.isBot).length;
+  if (connectedHumans > 0) {
+    cancelEmptyRoomTimer();
+    return;
+  }
+  const remainingHumans = players.filter((entry) => !entry.isBot).length;
+  if (immediateIfNoHumans && remainingHumans === 0) {
+    closeMatchIfEmpty('Partida cerrada automáticamente: no quedan jugadores humanos en la partida.');
+    return;
+  }
+  if (emptyRoomTimer) return;
+  emptyRoomTimer = setTimeout(() => {
+    emptyRoomTimer = null;
+    closeMatchIfEmpty();
+  }, EMPTY_ROOM_CLOSE_MS);
+  emptyRoomTimer.unref?.();
+}
+
 function resetGame() {
+  cancelEmptyRoomTimer();
   if (botTurnTimer) clearTimeout(botTurnTimer);
   if (turnIdleTimer) clearTimeout(turnIdleTimer);
   if (roundTransitionTimer) clearTimeout(roundTransitionTimer);
@@ -812,6 +866,7 @@ wss.on('connection', (ws) => {
           player.socket.close(4001, 'Reconexion de jugador');
         }
         player.socket = ws;
+        cancelEmptyRoomTimer();
 
         if (wasDisconnectedOrBot) {
           broadcastSystemNotice(`✅ ${player.name || 'Jugador'} volvió a conectarse y retomó su puesto.`, 'info');
@@ -963,8 +1018,13 @@ wss.on('connection', (ws) => {
         }
         ws.send(JSON.stringify({ type: 'LEAVE_ACK' }));
         ws.playerId = null;
-        broadcastSystemNotice(`🤖 ${player.name || 'Jugador'} salió de la partida. Un bot jugará en su lugar.`, 'bot');
-        broadcastState();
+        if (players.filter((entry) => !entry.isBot).length === 0) {
+          closeMatchIfEmpty('Partida cerrada automáticamente: el último jugador salió de la partida.');
+        } else {
+          broadcastSystemNotice(`🤖 ${player.name || 'Jugador'} salió de la partida. Un bot jugará en su lugar.`, 'bot');
+          broadcastState();
+          checkEmptyRoomClose(true);
+        }
         break;
       }
 
@@ -1030,14 +1090,19 @@ wss.on('connection', (ws) => {
       if (phase === 'playing') {
         player.isBot = true;
         player.replacedByBot = true;
-        broadcastSystemNotice(`🤖 ${player.name || 'Jugador'} no volvió a conectarse. Un bot jugará en su lugar.`, 'bot');
+        if (!closeMatchIfEmpty('Partida cerrada automáticamente: no quedan jugadores conectados.')) {
+          broadcastSystemNotice(`🤖 ${player.name || 'Jugador'} no volvió a conectarse. Un bot jugará en su lugar.`, 'bot');
+          broadcastState();
+          checkEmptyRoomClose(true);
+        }
       } else {
         players = players.filter((entry) => entry !== player);
+        broadcastState();
       }
-      broadcastState();
     }, phase === 'waiting' ? 10 * 1000 : RECONNECT_GRACE_MS);
     player.disconnectTimer.unref?.();
     broadcastState();
+    checkEmptyRoomClose(false);
   });
 });
 
